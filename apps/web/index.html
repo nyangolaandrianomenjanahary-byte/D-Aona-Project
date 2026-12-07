@@ -3902,6 +3902,10 @@ textarea:is(:-webkit-autofill, :autofill, :-moz-autofill) {
 .wb-soc-btn:focus-visible { outline: 2px solid #31e0a0; outline-offset: 2px; }
 .wb-soc-btn[disabled] { opacity: .5; cursor: not-allowed; }
 .wb-soc-btn svg { flex: none; }
+/* `hidden` doit GAGNER : `.wb-soc-btn` impose `display:inline-flex`, qui écrase
+   la règle `display:none` du navigateur pour [hidden]. Sans cette ligne, un
+   bouton masqué restait visible et cliquable. */
+.wb-soc-btn[hidden], .wb-social[hidden] { display: none !important; }
 @media (max-width: 380px) { .wb-social-row { grid-template-columns: 1fr; } }
 
 /* --- Inscription + note --- */
@@ -10603,9 +10607,13 @@ const App = (() => {
         forget();
         throw new Error("Session de connexion expirée — relancez la connexion sociale.");
       }
-      /* `state` : anti-CSRF. On ne l'exige que s'il a été posé (les vieux
-         onglets ouverts avant ce lot n'en ont pas). */
-      if (expected && gotState !== expected) {
+      /* `state` : anti-CSRF. Attention, Supabase/GoTrue ne le renvoie PAS sur
+         l'URL de retour (contrairement à un fournisseur OAuth classique) : on
+         ne peut donc l'exiger que s'il revient. La protection réelle reste le
+         PKCE — sans le `code_verifier`, gardé dans cet onglet, le code est
+         inutilisable. Refuser un retour sans `state` reviendrait à refuser
+         TOUS les retours. */
+      if (expected && gotState && gotState !== expected) {
         forget();
         throw new Error("Réponse de connexion invalide — relancez la connexion.");
       }
