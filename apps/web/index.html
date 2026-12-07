@@ -17934,6 +17934,17 @@ const App = (() => {
 
   /* ------------------ INIT ------------------ */
   function init() {
+    /* Trace de la dernière URL d'arrivée : indispensable pour diagnostiquer un
+       retour de fournisseur qui n'apporte ni `code` ni `error` (l'application
+       nettoie l'URL, donc après coup il ne reste rien à lire). */
+    try {
+      localStorage.setItem("daona_last_landing", JSON.stringify({
+        at: new Date().toISOString(),
+        href: location.href,
+        search: location.search,
+        hash: location.hash,
+      }));
+    } catch (e) {}
     applyTheme(currentTheme(), true);   // restaure l'icône du thème sauvegardé
     loadSettings();                     // réglages du profil retenus sur l'appareil
     /* Ouverture du fichier par double-clic (file://) : l'API et le WebSocket ne
