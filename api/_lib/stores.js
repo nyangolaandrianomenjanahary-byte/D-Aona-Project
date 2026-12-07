@@ -191,6 +191,15 @@ const User = {
     const vals = [...keys.map((k) => (typeof fields[k] === "boolean" ? (fields[k] ? 1 : 0) : fields[k])), id];
     await query(`UPDATE users SET ${sets} WHERE id = $${keys.length + 1}`, vals);
   },
+  /* Marque le joueur comme vu À L'INSTANT. C'est la seule chose qui alimente
+     la présence : le chat, la liste d'amis et les parties en direct comparent
+     `last_seen` à `maintenant - 120 s`. Appelée à chaque `auth` temps réel.
+     Format ISO (texte) : identique à ce qu'écrit `Auth.login`, et comparable
+     aux bornes calculées côté requêtes. */
+  async touchLastSeen(id) {
+    if (!id) return;
+    await query("UPDATE users SET last_seen = $1 WHERE id = $2", [new Date().toISOString(), id]);
+  },
   async listAll() {
     return all("SELECT id, pseudo, elo, wins, losses, province, avatar, last_seen, last_decay FROM users ORDER BY elo DESC, id ASC");
   },

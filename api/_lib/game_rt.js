@@ -456,7 +456,15 @@ async function handleRtAction(user, msg) {
     case "auth": {
       const latest = await one("SELECT COALESCE(MAX(id), 0)::bigint AS m FROM rt_events");
       const rtCursor = Number(latest ? latest.m : 0);
-      await User.touchLastSeen(user.id);
+      /* La présence ne doit JAMAIS pouvoir casser la poignée de main : si
+         l'écriture de `last_seen` échoue, le joueur doit quand même recevoir
+         `auth_ok` et retrouver sa partie. Une erreur ici transformait toute la
+         connexion temps réel en 500. */
+      try {
+        await User.touchLastSeen(user.id);
+      } catch (err) {
+        console.error("[rt] presence:", err && err.message);
+      }
       const activeRow = await one(
         "SELECT * FROM game_sessions WHERE status = 'playing' AND (p1_id = $1 OR p2_id = $1) ORDER BY updated_at DESC LIMIT 1",
         [user.id]

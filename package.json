@@ -12,6 +12,7 @@
     "vercel-build": "node scripts/build-vercel.js",
     "setup:supabase": "node scripts/setup-supabase.js",
     "db:lockdown": "node scripts/lockdown-rls.js",
+    "verify:stores": "node scripts/check-stores.js",
     "ref": "node scripts/export-reference.js",
     "seed:oracle": "node apps/api/seed_oracle.js --db=apps/api/_oracle.db --force",
     "actual": "node scripts/export-actual.js --db=apps/api/_oracle.db",
