@@ -611,3 +611,41 @@ INSERT INTO tournaments (id, name, game, format, entry, max_players, status, min
 ON CONFLICT (id) DO NOTHING;
 
 SELECT setval(pg_get_serial_sequence('tournaments', 'id'), GREATEST(COALESCE((SELECT MAX(id) FROM tournaments), 1), 5));
+
+-- ============================================================================
+-- VERROUILLAGE — refus par défaut pour les rôles exposés par PostgREST
+-- ----------------------------------------------------------------------------
+-- Le navigateur reçoit la clé `anon` (elle est publique par conception : elle
+-- part dans /api/config). Sans RLS, cette seule clé suffirait à lire TOUTES
+-- les tables via /rest/v1/… — joueurs, emails, téléphones, soldes — et à en
+-- écrire. Le schéma doit donc se verrouiller LUI-MÊME, sinon la sécurité
+-- dépend d'une migration qu'un déploiement « tout-Vercel » n'exécute jamais
+-- (ce mode n'applique que ce fichier).
+--
+-- La boucle couvre TOUTES les tables du schéma public, y compris celles
+-- ajoutées plus tard : une liste figée se périmerait au premier ajout.
+-- `FORCE` n'empêche pas l'API de travailler : elle se connecte avec le rôle
+-- `postgres`, qui porte `bypassrls`. Aucune politique n'est créée ici
+-- volontairement : le jour où le navigateur devra lire une table directement,
+-- on ajoutera UNE politique ciblée, jamais un `using (true)`.
+-- ============================================================================
+
+DO $$
+DECLARE t record;
+BEGIN
+  FOR t IN
+    SELECT c.relname
+      FROM pg_class c
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+     WHERE n.nspname = 'public' AND c.relkind = 'r'
+  LOOP
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t.relname);
+    EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t.relname);
+  END LOOP;
+END $$;
+
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon, authenticated;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM anon, authenticated;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM anon, authenticated;
+
