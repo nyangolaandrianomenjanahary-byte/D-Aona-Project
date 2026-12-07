@@ -293,6 +293,21 @@ async function s13_datafix(browser) {
        le laisse à l'étape 4, et « Continuer » y lancerait une partie au lieu
        d'avancer. Passer par un autre écran le fait repartir de l'étape 1 — c'est
        le comportement de l'application, pas un contournement de test. */
+    /* Le matchmaking est désormais un jeu PAR MISE : les deux joueurs doivent
+       être vérifiés (KYC) et disposer de la mise minimale. On le fait ici pour
+       que S13 reste autonome, comme S9 le fait pour son entrée de tournoi. */
+    for (const P of [A, B]) {
+      let s = await stateOf(P.page);
+      if (!s.kyc) {
+        const r = await verifyKycViaApi(P.page, browser);
+        if (!r || r.status !== "verified") return "KYC impossible pour " + P.pseudo;
+        await P.page.reload({ waitUntil: "domcontentloaded" });
+        await sleep(1800);
+        s = await stateOf(P.page);
+      }
+      if (!s.kyc) return "KYC non relu par l'application pour " + P.pseudo;
+      if (s.balance < 500) return `solde insuffisant pour ${P.pseudo} : ${s.balance} Ar`;
+    }
     for (const P of [A, B]) {
       await dismissModals(P.page);
       /* L'assistant de partie REPREND l'étape laissée (S12 l'a mené à l'étape 4 du
@@ -355,7 +370,36 @@ async function s13_datafix(browser) {
     if (!(await ready(B.page))) return "le plateau ne s'ouvre pas chez le second joueur";
     await A.page.click("#btn-resign");
     await sleep(700);
-    if (!(await visible(A.page, "#resign-ok"))) return "confirmation d'abandon non affichée";
+    /* S11 peut laisser le dock de messagerie ouvert : le premier clic le
+       referme (comportement demandé) et n'atteint pas le bouton. Un second clic
+       est alors le geste réel de l'utilisateur. */
+    if (!(await visible(A.page, "#resign-ok"))) {
+      await A.page.click("#btn-resign");
+      await sleep(700);
+    }
+    if (!(await visible(A.page, "#resign-ok"))) {
+      const diag = await A.page.evaluate(() => {
+        const m = document.querySelector(".modal, #modal");
+        const b = document.getElementById("btn-resign");
+        const ov = document.getElementById("modal-overlay");
+        const ok = document.getElementById("resign-ok");
+        const r = ok ? ok.getBoundingClientRect() : null;
+        return {
+          modal: m ? (m.innerText || "").slice(0, 100).replace(/\s+/g, " ") : null,
+          modalShow: m ? m.classList.contains("show") : null,
+          overlayShow: ov ? ov.classList.contains("show") : null,
+          ok: !!ok,
+          rect: r ? [Math.round(r.width), Math.round(r.height), Math.round(r.x), Math.round(r.y)] : null,
+          active: window.Fanorona && window.Fanorona.isActive ? window.Fanorona.isActive() : null,
+          mode: window.Fanorona && window.Fanorona.state ? (window.Fanorona.state() || {}).mode : null,
+          session: window.App && window.App.state ? window.App.state().currentSession : null,
+          btnDisabled: b ? !!b.disabled : null,
+          dock: !!document.querySelector("#chat-tray .chat-panel"),
+          popups: document.querySelectorAll("#chat-tray .chat-pop").length,
+        };
+      });
+      return "confirmation d'abandon non affichée — " + JSON.stringify(diag);
+    }
     await A.page.click("#resign-ok");
     await sleep(3200);
     return true;

@@ -35,8 +35,17 @@ function ok(value, label) { if (!value) throw new Error(label || "attendu vrai")
 
 function make(id, elo1, elo2) {
   const S = Registry.get(id).GameSession;
+  const s = new S("GS-TEST", player(1, "Alpha", elo1 || 1200), player(2, "Bravo", elo2 || 1000), "online", FORMAT, 0);
+  /* Les tests de RÈGLES ne mesurent pas la préparation : elle est neutralisée.
+     Les tests dédiés construisent une session FRAÎCHE (voir `makeFresh`). */
+  s.prepUntil = 0;
+  return s;
+}
+function makeFresh(id, elo1, elo2) {
+  const S = Registry.get(id).GameSession;
   return new S("GS-TEST", player(1, "Alpha", elo1 || 1200), player(2, "Bravo", elo2 || 1000), "online", FORMAT, 0);
 }
+function skipPrep(s) { s.prepUntil = 0; return s; }
 
 console.log("\n=== Registre ===");
 check("trois plateaux heberges", () => eq(Registry.ids().sort(), ["fanoron-dimy", "fanoron-telo", "fanoron-tsivy"]));
@@ -147,13 +156,33 @@ check("fin de partie : deltas Elo calcules pour les deux", () => {
   ok(d.delta1 < 0 && d.delta2 > 0, "deltas " + d.delta1 + " / " + d.delta2);
 });
 
+console.log("\n=== Préparation de 3 s (commune aux trois plateaux) ===");
+for (const id of Registry.ids()) {
+  check(id + " : horloge gelée et coup refusé pendant la préparation", () => {
+    const s = makeFresh(id);
+    if (s.phase === "choose" && typeof s.pickSide === "function") { s.pickSide(1, "pile"); s.pickSide(2, "face"); }
+    ok(s.isPreparing(), "préparation active après le tirage / l'ouverture");
+    ok(s.getState().prepUntil > Date.now() - 1000, "prepUntil publié");
+    const before = s.clock[s.turn];
+    s.tickClock();
+    eq(s.clock[s.turn], before, "horloge gelée pendant la préparation");
+    const mv = s.getLegalMoves()[0];
+    ok(!!mv, "un coup légal existe");
+    const r = s.applyMove(mv);
+    eq(r.ok, false, "coup refusé pendant la préparation");
+    ok(/préparation/i.test(r.error || ""), "message de préparation : " + (r.error || ""));
+    s.prepUntil = Date.now() - 1;
+    ok(s.applyMove(mv).ok, "le même coup passe une fois la préparation finie");
+  });
+}
+
 console.log("\n=== Reprise : UN contrat pour tous les plateaux ===");
 /* Reprendre une partie ne rejoue rien : le client repeint l'état publié par le
    serveur. Le CONTRAT est donc celui de `getState` — il doit valoir pour TOUT
    jeu ajouté demain. Ce qui change d'un plateau à l'autre (la forme du plateau,
    les raisons de fin) reste la part du jeu ; ce qui suit ne se négocie pas. */
 const REPRISE_KEYS = ["game", "turn", "over", "mode", "format", "clock", "moves",
-  "player1", "player2", "opponent", "wage"];
+  "player1", "player2", "opponent", "wage", "prepUntil"];
 for (const id of Registry.ids()) {
   check(id + " : l etat publie le socle commun de la reprise", () => {
     const st = make(id).getState();
@@ -227,8 +256,8 @@ check("reconnexion : la session du joueur est republiee d office", () => {
     "dispatch a l authentification");
 });
 check("appariement automatique : le jeu de la file est transmis", () => {
-  ok(/createGameSession\(pair\[0\]\.userId, pair\[1\]\.userId, "online", mm\.formatOf\(key\), 0, mm\.gameOf\(key\)\)/.test(SRV),
-    "drainPairs doit passer mm.gameOf(key)");
+  ok(/startOnlineMatch\(pair\[0\]\.userId, pair\[1\]\.userId,\s*mm\.formatOf\(key\), mm\.gameOf\(key\), Number\(pair\[0\]\.wager\) \|\| 0\)/.test(SRV),
+    "drainPairs doit passer le jeu ET la mise de la file a startOnlineMatch");
 });
 
 /* L'ENVELOPPE aussi est un contrat : un seul émetteur d'état, et le plateau
@@ -260,6 +289,7 @@ for (const id of Registry.ids()) {
        internes (tirage resolu, chaine de prises, horloge ecoulee) que l etat
        publie n expose pas. */
     if (s.phase === "choose" && typeof s.pickSide === "function") { s.pickSide(1, "pile"); s.pickSide(2, "face"); }
+    skipPrep(s);
     const mv = s.getLegalMoves();
     if (mv && mv.length) s.applyMove(mv[0]);
     if (s.clock[s.turn] !== undefined) s.clock[s.turn] = 123;
@@ -273,6 +303,7 @@ for (const id of Registry.ids()) {
   check(id + " : une session reconstruite continue de jouer", () => {
     const s = make(id);
     if (s.phase === "choose" && typeof s.pickSide === "function") { s.pickSide(1, "pile"); s.pickSide(2, "face"); }
+    skipPrep(s);
     const copie = Object.create(Registry.get(id).GameSession.prototype);
     Object.assign(copie, JSON.parse(JSON.stringify(s)));
     const mv = copie.getLegalMoves();

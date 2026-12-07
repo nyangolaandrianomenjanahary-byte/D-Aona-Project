@@ -172,6 +172,42 @@ async function revokeAllSessions(userId, reason = "revoke_all") {
 
 const GENERIC_CREDENTIALS_ERROR = "Pseudo ou mot de passe incorrect.";
 
+/* Création d'un compte joueur — LE seul endroit qui pose les valeurs par défaut
+   d'un compte neuf (Elo, solde, bonus, skins, style de pion). L'inscription par
+   mot de passe ET la connexion sociale (OAuth Supabase) passent par ici : sans
+   ce point unique, un compte Google n'aurait ni ses skins ni son bonus, et les
+   deux parcours divergeraient au premier changement de règle.
+   `passwordHash` reste facultatif : un compte ouvert via Google/Facebook n'a
+   aucun mot de passe local (auth_credentials absent), c'est délibéré. */
+async function createUserRow(c, { pseudo, email = null, phone = null, province = null, passwordHash = null, algo = null }) {
+  const ins = await c.one(
+    `INSERT INTO users (pseudo, elo, balance, province, phone, email, last_seen, bonus_used, bonus_lock)
+     VALUES ($1, 1100, 1000, $2, $3, $4, $5, 1, 1000) RETURNING id`,
+    [pseudo, province ? String(province).slice(0, 40) : "Antananarivo", phone, email, nowIso()]
+  );
+  const uid = ins.id;
+  await c.query(
+    "INSERT INTO transactions (user_id, dir, label, amount, status, ref_id) VALUES ($1,'in','Bonus de bienvenue',1000,NULL,NULL)",
+    [uid]
+  );
+  await c.query(
+    "INSERT INTO equipped_skins (user_id, pions_light, pions_dark, plateau, effet) VALUES ($1, 'pions-clair-classique', 'pions-sombre-classique', NULL, NULL) ON CONFLICT DO NOTHING",
+    [uid]
+  );
+  await c.query("INSERT INTO user_skins (user_id, skin_id) VALUES ($1, 'pions-clair-classique'), ($1, 'pions-sombre-classique') ON CONFLICT DO NOTHING", [uid]);
+  await c.query(
+    "INSERT INTO pion_style (user_id, camp, color, pattern, shape) VALUES ($1, 'light', 'blanc', 'aucun', 'ronde'), ($1, 'dark', 'noir', 'aucun', 'ronde') ON CONFLICT DO NOTHING",
+    [uid]
+  );
+  if (passwordHash) {
+    await c.query(
+      "INSERT INTO auth_credentials (user_id, password_hash, algo, password_changed_at, updated_at) VALUES ($1,$2,$3,$4,$5)",
+      [uid, passwordHash, algo || "argon2id", nowIso(), nowIso()]
+    );
+  }
+  return uid;
+}
+
 async function register({ pseudo, password, province = null, phone = null, email = null, userAgent = null, ip = null }) {
   const p = normalizePseudo(pseudo);
   if (!isValidPseudo(p)) {
@@ -204,32 +240,10 @@ async function register({ pseudo, password, province = null, phone = null, email
   let userId = null;
 
   try {
-    userId = await tx(async (c) => {
-      const ins = await c.one(
-        `INSERT INTO users (pseudo, elo, balance, province, phone, email, last_seen, bonus_used, bonus_lock)
-         VALUES ($1, 1100, 1000, $2, $3, $4, $5, 1, 1000) RETURNING id`,
-        [p, province ? String(province).slice(0, 40) : "Antananarivo", cleanPhone, cleanEmail, nowIso()]
-      );
-      const uid = ins.id;
-      await c.query(
-        "INSERT INTO transactions (user_id, dir, label, amount, status, ref_id) VALUES ($1,'in','Bonus de bienvenue',1000,NULL,NULL)",
-        [uid]
-      );
-      await c.query(
-        "INSERT INTO equipped_skins (user_id, pions_light, pions_dark, plateau, effet) VALUES ($1, 'pions-clair-classique', 'pions-sombre-classique', NULL, NULL) ON CONFLICT DO NOTHING",
-        [uid]
-      );
-      await c.query("INSERT INTO user_skins (user_id, skin_id) VALUES ($1, 'pions-clair-classique'), ($1, 'pions-sombre-classique') ON CONFLICT DO NOTHING", [uid]);
-      await c.query(
-        "INSERT INTO pion_style (user_id, camp, color, pattern, shape) VALUES ($1, 'light', 'blanc', 'aucun', 'ronde'), ($1, 'dark', 'noir', 'aucun', 'ronde') ON CONFLICT DO NOTHING",
-        [uid]
-      );
-      await c.query(
-        "INSERT INTO auth_credentials (user_id, password_hash, algo, password_changed_at, updated_at) VALUES ($1,$2,$3,$4,$5)",
-        [uid, hash, algo, nowIso(), nowIso()]
-      );
-      return uid;
-    });
+    userId = await tx((c) => createUserRow(c, {
+      pseudo: p, email: cleanEmail, phone: cleanPhone, province,
+      passwordHash: hash, algo,
+    }));
   } catch (err) {
     if (err && err.code === "23505") {
       const cName = String(err.constraint || err.message || "");
@@ -336,6 +350,7 @@ module.exports = {
   validatePassword,
   normalizePseudo,
   isValidPseudo,
+  createUserRow,
   createSession,
   resolveSession,
   revokeSession,

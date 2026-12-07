@@ -2,9 +2,9 @@
    S6 — SUITE DE LA PARTIE EN LIGNE : coups diffusés, spectateur, abandon
    ========================================================================= */
 async function s6_online_play(browser) {
-  const A = await ensure(browser, "A");
-  const B = await ensure(browser, "B");
-  const C = await ensure(browser, "C");
+  const A = await ensure(browser, "M1");
+  const B = await ensure(browser, "M2");
+  const C = await ensure(browser, "M3");
   let mover = null, other = null;
 
   await step("le joueur qui a la main joue un coup au clic", async () => {
@@ -91,6 +91,7 @@ async function s6_online_play(browser) {
     if (!/abandon|Défaite|Victoire|partie/i.test(tMover)) return "aucun résultat chez celui qui abandonne : « " + tMover.slice(0, 70) + " »";
     if (!/abandon|Défaite|Victoire|partie/i.test(tOther)) return "aucun résultat chez l'adversaire : « " + tOther.slice(0, 70) + " »";
     if (!/abandon/i.test(tOther + tMover)) return "le motif d'abandon n'est pas indiqué";
+    if (!/\+900\s*Ar|900\s*Ar/.test(tOther)) return "le vainqueur ne voit pas son gain de 900 Ar : « " + tOther.slice(0, 90) + " »";
     return true;
   });
 

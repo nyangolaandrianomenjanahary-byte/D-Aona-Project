@@ -61,6 +61,15 @@ function section(t) { console.log("\n=== " + t + " ==="); }
 function note(t) { console.log("  NOTE  " + t); }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/* Reliquat de la préparation de 3 s, calculé sur l'horodatage du SERVEUR
+   (`serverNow` est ajouté à chaque état publié). */
+const prepLeftMs = (st) => {
+  if (!st) return 0;
+  const until = Number(st.prepUntil) || 0;
+  const now = Number(st.serverNow) || Date.now();
+  return Math.max(0, until - now);
+};
+
 /* ---------- Client HTTP minimal ---------- */
 async function api(p, { method = "GET", body = null, token = null } = {}) {
   const headers = { "Content-Type": "application/json" };
@@ -164,6 +173,12 @@ function startServer(dbPath) {
          sans cette marge, elle se limitait elle-même en 429 et le scénario en
          cours échouait pour une raison qui n'a rien à voir avec le produit. */
       D_AONA_AUTH_RATE_MAX: process.env.D_AONA_AUTH_RATE_MAX || "400",
+      /* Dépôts : la campagne vérifie la tenue du GRAND LIVRE (crédit, retrait,
+         bonus, historique), pas la politique de paiement. Le parcours
+         « demande -> validation administrateur » a sa propre suite
+         (`test/deposit_policy.js`). Sans cette option, chaque scénario qui
+         dépose attendrait une instruction manuelle. */
+      D_AONA_DEPOSIT_AUTOCONFIRM: "1",
     },
     stdio: "ignore",
   });
@@ -1299,15 +1314,19 @@ async function phaseTempsReel() {
   const a = wsClient(users.Ari.token), b = wsClient(users.Bema.token), e = wsClient(users.Efa.token);
   await Promise.all([a.ready, b.ready, e.ready]);
   await sleep(250);
+  /* Soldes AVANT le matchmaking : la mise doit être débitée à la création et le
+     gain (90 % du pot) crédité à la fin. */
+  const balA0 = (await api("/api/user", { token: users.Ari.token })).json.user.balance;
+  const balB0 = (await api("/api/user", { token: users.Bema.token })).json.user.balance;
   a.send({ type: "ping" });
   const pong = await a.wait((m) => m.type === "pong", 4000);
   check("ping -> pong (canal ouvert)", !!pong);
 
   /* 9.2 Matchmaking classé */
-  a.send({ type: "find_match", format: "blitz", mode: "online" });
+  a.send({ type: "find_match", format: "blitz", mode: "online", wager: 500 });
   const searching = await a.wait((m) => m.type === "matchmaking" && m.status === "searching", 5000);
   check("recherche de partie annoncée au 1er joueur en file", !!searching);
-  b.send({ type: "find_match", format: "blitz", mode: "online" });
+  b.send({ type: "find_match", format: "blitz", mode: "online", wager: 500 });
   const foundA = await a.wait((m) => m.type === "match_found", 6000);
   const foundB = await b.wait((m) => m.type === "match_found", 6000);
   check("match trouvé pour les deux joueurs", !!foundA && !!foundB, foundA ? "" : "Ari sans match");
@@ -1388,6 +1407,10 @@ async function phaseTempsReel() {
     playA ? JSON.stringify(playA.state.toss) : "");
   /* 9.4 Coups : refus d'un coup illégal, acceptation d'un coup légal */
   const st = playA.state;
+  /* Le serveur refuse tout coup pendant la préparation : on attend la fin
+     annoncée par l'état, comme le ferait l'interface. */
+  const prepLeft = prepLeftMs(st);
+  if (prepLeft > 0) await sleep(prepLeft + 400);
   const turn = st.turn;
   const meWs = turn === 1 ? wsP1 : wsP2, otherWs = turn === 1 ? wsP2 : wsP1;
   meWs.send({ type: "move", sessionId: sid, move: { from: [0, 0], to: [0, 0], dir: [0, 0], kind: "paika", cap: [] } });
@@ -1519,6 +1542,15 @@ async function phaseTempsReel() {
     !!endA && endA.result.winner === winnerNum && endA.result.reason === "abandon",
     endA ? JSON.stringify(endA.result) : "");
   check("le perdant voit son Elo baisser", !!endA && endA.result.delta < 0, endA ? String(endA.result.delta) : "");
+  const balA1 = (await api("/api/user", { token: users.Ari.token })).json.user.balance;
+  const balB1 = (await api("/api/user", { token: users.Bema.token })).json.user.balance;
+  const winnerEnd = endA && endA.result.winner === aNum ? endA : endB;
+  const expectedA = balA0 - 500 + (endA && endA.result.winner === aNum ? 900 : 0);
+  const expectedB = balB0 - 500 + (endA && endA.result.winner === bNum ? 900 : 0);
+  check("matchmaking : les deux mises (500 Ar) sont débitées", balA1 === expectedA && balB1 === expectedB,
+    `Ari ${balA0} -> ${balA1} (attendu ${expectedA}) · Bema ${balB0} -> ${balB1} (attendu ${expectedB})`);
+  check("matchmaking : le vainqueur reçoit 90 % du pot (900 Ar)",
+    !!winnerEnd && winnerEnd.result.gain === 900, winnerEnd ? String(winnerEnd.result.gain) : "aucun résultat");
   const eloAfter = (await api("/api/user", { token: users.Ari.token })).json.user.elo;
   check("l'Elo est bien mis à jour en base", eloAfter < eloBefore, `${eloBefore} -> ${eloAfter}`);
   const histAfter = await api("/api/games/history", { token: users.Ari.token });
@@ -1597,6 +1629,8 @@ async function phaseIaEtDefis() {
   const aiPlay = await d.wait((m) => m.type === "game_state" && m.state.phase === "play", 6000);
   check("l'IA prend automatiquement la face restante et la partie démarre", !!aiPlay);
   let sent = 0;
+  const aiPrep = aiPlay && aiPlay.state ? prepLeftMs(aiPlay.state) : 0;
+  if (aiPrep > 0) await sleep(aiPrep + 400);
   if (aiPlay && aiPlay.state.turn === 1) {
     const lm = legalMoves(aiPlay.state.grid, 1, null);
     if (lm.length) { d.send({ type: "move", sessionId: aiSid, move: lm[0] }); sent = 1; }

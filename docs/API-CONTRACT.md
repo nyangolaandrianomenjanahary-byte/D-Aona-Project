@@ -5,7 +5,7 @@
 > `node scripts/gen-api-contract.js` puis commit. La colonne « Ligne » renvoie
 > au code réel, qui reste la seule autorité sur les charges utiles.
 
-Inventaire au 2026-11-24 : **43 routes REST** et **39 types de messages WebSocket**.
+Inventaire au 2026-12-05 : **44 routes REST** et **39 types de messages WebSocket**.
 
 ## 1. Règles générales
 
@@ -26,49 +26,50 @@ celles qui précèdent l'authentification (inscription, disponibilité, santé).
 
 | Méthode | Chemin | Auth | Ligne |
 |---|---|---|---|
-| `OPTIONS` | `/api/*` | jeton | 2007 |
-| `GET` | `/api/admin` | jeton | 346 |
-| `GET` | `/api/admin/*` | jeton | 346 |
-| `GET` | `/api/ads/active` | public | 313 |
-| `POST` | `/api/auth` | public | 245 |
-| `GET` | `/api/auth/available` | public | 287 |
-| `POST` | `/api/auth/login` | public | 245 |
-| `POST` | `/api/auth/logout` | jeton | 297 |
-| `POST` | `/api/auth/password` | jeton | 368 |
-| `POST` | `/api/auth/register` | public | 257 |
-| `GET` | `/api/challenges` | jeton | 835 |
-| `GET` | `/api/chat/*` | jeton | 669 |
-| `GET` | `/api/chat/contacts` | jeton | 659 |
-| `GET` | `/api/config` | public | 325 |
-| `POST` | `/api/deposit` | jeton | 889 |
-| `GET` | `/api/friends` | jeton | 677 |
-| `POST` | `/api/friends` | jeton | 738 |
-| `DELETE` | `/api/friends/*` | jeton | 753 |
-| `POST` | `/api/friends/request` | jeton | 704 |
-| `POST` | `/api/friends/respond` | jeton | 721 |
-| `POST` | `/api/friends/seen` | jeton | 698 |
-| `GET` | `/api/games/history` | jeton | 795 |
-| `GET` | `/api/games/live` | public | 805 |
-| `POST` | `/api/kyc/submit` | jeton | 873 |
-| `POST` | `/api/kyc/verify` | jeton | 867 |
-| `GET` | `/api/leaderboard` | public | 424 |
-| `GET` | `/api/notifications` | jeton | 924 |
-| `POST` | `/api/notifications/read-all` | jeton | 939 |
-| `POST` | `/api/pion/style` | jeton | 532 |
-| `GET` | `/api/skins` | jeton | 506 |
-| `POST` | `/api/skins/buy` | jeton | 576 |
-| `POST` | `/api/skins/equip` | jeton | 600 |
-| `GET` | `/api/tournaments` | public | 387 |
-| `POST` | `/api/tournaments/join` | jeton | 391 |
-| `GET` | `/api/tournaments/my` | jeton | 947 |
-| `GET` | `/api/transactions` | jeton | 625 |
-| `GET` | `/api/transactions/export` | jeton | 640 |
-| `GET` | `/api/user` | jeton | 380 |
-| `POST` | `/api/user/avatar` | jeton | 428 |
-| `POST` | `/api/user/profile` | jeton | 457 |
-| `GET` | `/api/users/search` | jeton | 762 |
-| `POST` | `/api/withdraw` | jeton | 908 |
-| `OPTIONS` | `/healthz` | jeton | 1998 |
+| `OPTIONS` | `/api/*` | jeton | 2187 |
+| `GET` | `/api/admin` | jeton | 355 |
+| `GET` | `/api/admin/*` | jeton | 355 |
+| `GET` | `/api/ads/active` | public | 322 |
+| `POST` | `/api/auth` | public | 254 |
+| `GET` | `/api/auth/available` | public | 296 |
+| `POST` | `/api/auth/login` | public | 254 |
+| `POST` | `/api/auth/logout` | jeton | 306 |
+| `POST` | `/api/auth/password` | jeton | 377 |
+| `POST` | `/api/auth/register` | public | 266 |
+| `GET` | `/api/challenges` | jeton | 844 |
+| `GET` | `/api/chat/*` | jeton | 678 |
+| `GET` | `/api/chat/contacts` | jeton | 668 |
+| `GET` | `/api/config` | public | 334 |
+| `POST` | `/api/deposit` | jeton | 898 |
+| `GET` | `/api/deposit/my` | jeton | 926 |
+| `GET` | `/api/friends` | jeton | 686 |
+| `POST` | `/api/friends` | jeton | 747 |
+| `DELETE` | `/api/friends/*` | jeton | 762 |
+| `POST` | `/api/friends/request` | jeton | 713 |
+| `POST` | `/api/friends/respond` | jeton | 730 |
+| `POST` | `/api/friends/seen` | jeton | 707 |
+| `GET` | `/api/games/history` | jeton | 804 |
+| `GET` | `/api/games/live` | public | 814 |
+| `POST` | `/api/kyc/submit` | jeton | 882 |
+| `POST` | `/api/kyc/verify` | jeton | 876 |
+| `GET` | `/api/leaderboard` | public | 433 |
+| `GET` | `/api/notifications` | jeton | 949 |
+| `POST` | `/api/notifications/read-all` | jeton | 964 |
+| `POST` | `/api/pion/style` | jeton | 541 |
+| `GET` | `/api/skins` | jeton | 515 |
+| `POST` | `/api/skins/buy` | jeton | 585 |
+| `POST` | `/api/skins/equip` | jeton | 609 |
+| `GET` | `/api/tournaments` | public | 396 |
+| `POST` | `/api/tournaments/join` | jeton | 400 |
+| `GET` | `/api/tournaments/my` | jeton | 972 |
+| `GET` | `/api/transactions` | jeton | 634 |
+| `GET` | `/api/transactions/export` | jeton | 649 |
+| `GET` | `/api/user` | jeton | 389 |
+| `POST` | `/api/user/avatar` | jeton | 437 |
+| `POST` | `/api/user/profile` | jeton | 466 |
+| `GET` | `/api/users/search` | jeton | 771 |
+| `POST` | `/api/withdraw` | jeton | 933 |
+| `OPTIONS` | `/healthz` | jeton | 2178 |
 
 ## 3. Messages WebSocket (`/ws`)
 

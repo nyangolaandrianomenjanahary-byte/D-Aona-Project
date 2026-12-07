@@ -39,6 +39,16 @@ const tables = db.prepare(
   "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
 ).all().map((r) => r.name);
 
+/* ---------- Tables qui n'existent QU'EN Postgres ----------
+   Le mode serverless (`api/index.js` + `supabase/schema.sql`) utilise quatre
+   tables que SQLite ne connaît pas : `user_avatars`, `matchmaking_queue`,
+   `pending_matches`, `rt_events`. L'introspection ci-dessus ne les voyait donc
+   jamais, et la RLS générée ne les couvrait pas : la clé `anon` (publique,
+   envoyée au navigateur) pouvait lire le flux temps réel de TOUS les joueurs,
+   y compris le chat et les notifications. Le trou se régénérait à chaque
+   exécution — il est fermé ici, à la source. */
+const PG_ONLY_TABLES = ["matchmaking_queue", "pending_matches", "rt_events", "user_avatars"];
+
 const tableMeta = {};
 for (const t of tables) {
   tableMeta[t] = {
@@ -236,6 +246,18 @@ rls.push("");
 for (const t of ordered) {
   rls.push(`alter table ${t} enable row level security;`);
   rls.push(`alter table ${t} force row level security;`);
+}
+/* Tables propres au mode Postgres/serverless (absentes de SQLite). Elles
+   n'existent que si `supabase/schema.sql` a été appliqué : ces instructions
+   sont donc conditionnelles, sinon la migration échouerait sur une base
+   construite uniquement avec 0001_initial.sql. */
+for (const t of PG_ONLY_TABLES) {
+  rls.push(`do $$ begin`);
+  rls.push(`  if to_regclass('public.${t}') is not null then`);
+  rls.push(`    alter table ${t} enable row level security;`);
+  rls.push(`    alter table ${t} force row level security;`);
+  rls.push(`  end if;`);
+  rls.push(`end $$;`);
 }
 rls.push("");
 rls.push("-- Aucune politique n'est créée volontairement. Le jour où une table doit");

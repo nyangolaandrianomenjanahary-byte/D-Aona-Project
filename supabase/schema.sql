@@ -75,6 +75,26 @@ CREATE TABLE IF NOT EXISTS sessions (
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at);
 
+-- ---------- 3 bis. Identités sociales (Google / Facebook via Supabase Auth) ----------
+-- Une ligne = un compte Google/Facebook déjà vu. `provider_user_id` est
+-- l'identifiant STABLE chez le fournisseur (Supabase `identity.id`), pas
+-- l'email : un email peut changer, une identité ne se réutilise pas.
+-- `user_id` est le compte D-aôna : plusieurs fournisseurs peuvent pointer
+-- vers le même joueur (Google + Facebook = un seul compte, un seul Elo).
+CREATE TABLE IF NOT EXISTS oauth_identities (
+  id               SERIAL PRIMARY KEY,
+  user_id          INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  provider         TEXT NOT NULL,
+  provider_user_id TEXT NOT NULL,
+  email            TEXT,
+  display_name     TEXT,
+  avatar           TEXT,
+  created_at       TEXT NOT NULL DEFAULT to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'),
+  last_login_at    TEXT,
+  UNIQUE (provider, provider_user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_oauth_identities_user ON oauth_identities(user_id);
+
 CREATE TABLE IF NOT EXISTS auth_audit_log (
   id         SERIAL PRIMARY KEY,
   at         TEXT NOT NULL DEFAULT to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'),
@@ -157,9 +177,10 @@ CREATE TABLE IF NOT EXISTS matchmaking_queue (
   mode       TEXT NOT NULL DEFAULT 'online',
   elo        INTEGER NOT NULL DEFAULT 1100,
   pseudo     TEXT NOT NULL,
+  wager      INTEGER NOT NULL DEFAULT 0,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-CREATE INDEX IF NOT EXISTS idx_mm_game_fmt ON matchmaking_queue(game, format, created_at);
+CREATE INDEX IF NOT EXISTS idx_mm_game_fmt ON matchmaking_queue(game, format, wager, created_at);
 
 CREATE TABLE IF NOT EXISTS pending_matches (
   match_key  TEXT PRIMARY KEY,
@@ -169,6 +190,7 @@ CREATE TABLE IF NOT EXISTS pending_matches (
   p2_ready   BOOLEAN NOT NULL DEFAULT FALSE,
   format     TEXT NOT NULL,
   game       TEXT NOT NULL,
+  wager      INTEGER NOT NULL DEFAULT 0,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -256,6 +278,26 @@ CREATE TABLE IF NOT EXISTS withdrawals (
 );
 CREATE INDEX IF NOT EXISTS idx_withdrawals_status ON withdrawals(status, created_at);
 CREATE INDEX IF NOT EXISTS idx_withdrawals_user ON withdrawals(user_id, status);
+
+-- Dépôts : une DEMANDE instruite, symétrique des retraits. Crédit uniquement
+-- après constatation de l'encaissement par un administrateur (audit 2026-12-05).
+CREATE TABLE IF NOT EXISTS deposit_requests (
+  id              SERIAL PRIMARY KEY,
+  user_id         INTEGER NOT NULL,
+  amount          INTEGER NOT NULL CHECK (amount > 0),
+  method          TEXT NOT NULL,
+  reference       TEXT,
+  status          TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+  reason          TEXT,
+  idempotency_key TEXT,
+  created_at      TEXT NOT NULL DEFAULT to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'),
+  reviewed_by     INTEGER,
+  reviewed_at     TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_deposit_idem
+  ON deposit_requests(user_id, idempotency_key) WHERE idempotency_key IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_deposit_status ON deposit_requests(status, created_at);
+CREATE INDEX IF NOT EXISTS idx_deposit_user ON deposit_requests(user_id, status);
 
 CREATE TABLE IF NOT EXISTS kyc_cases (
   id               SERIAL PRIMARY KEY,

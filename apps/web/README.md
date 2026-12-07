@@ -25,7 +25,7 @@ Le client communique avec le serveur via l'API REST (`/api/*`) et le WebSocket
 | Jeux : Fanorona MVP (+ Katro « arrive bientôt »), modes Classé / Défi / Entraînement IA | §2.3, §2.5 |
 | Formats Blitz 10 min · Rapide 60 min · Pro 2 h (Pro bloqué en matchmaking) | §2.4 |
 | **Plateau Fanorona 9×5 jouable** : captures par approche/retrait, déplacement libre, prises en chaîne, IA comportementale (plafond de difficulté), pendules, journal des coups, abandon = forfait | §2.5, §19 (anti-triche), Glossaire |
-| Matchmaking simulé ±200 Elo, élargissement progressif, 60 s max | §2.5 Mode 1 |
+| Matchmaking payant ±200 Elo : mise choisie par le joueur (**500 Ar min, 100 000 Ar max**), appariement **à mise égale**, débit des deux camps à l'acceptation, **commission 10 %** du pot (le vainqueur touche 90 %), nulle = mises rendues | §2.5 Mode 1, §4 |
 | Défi entre amis : mise optionnelle, lien partageable (WhatsApp/Messenger/SMS), expiration 15 min, commission 10% | §2.5 Mode 3, §8.1 |
 | Entraînement IA : accessible sans KYC, aucun impact Elo/wallet | §2.5 Mode 4, §4.4 |
 | Lien spectateur & lien d'invitation (parrainage +1 000 Ar) | §2.6, §16.3 |
@@ -304,6 +304,70 @@ rechargement complet, deux camps indépendants, et **sur une vraie partie
 d'entraînement IA : les 22 pièces du camp clair rendues en `polygon(…)`, les 22 du
 camp sombre en `none`** — 0 erreur JS.
 
+## Matchmaking payant, abandon local et dock (28/11/2026)
+
+**Le matchmaking classé est un jeu PAR MISE.** L'assistant de partie demande la
+mise au même endroit que le défi (jetons 500 / 1 000 / 2 000 Ar + montant
+personnalisé, bornes **500 – 100 000 Ar**), puis le récapitulatif affiche mise,
+pot, commission et gain potentiel. Le CTA porte le montant
+(« Lancer le matchmaking · 500 Ar ») et la fenêtre d'attente le rappelle.
+
+- **Appariement à mise égale.** La file a pour clé `jeu/format/mise` : deux
+  joueurs ne sont appariés que s'ils ont choisi exactement la même mise. Le
+  serveur refuse une mise hors bornes, un joueur non vérifié (KYC) ou un solde
+  insuffisant, **avant** l'entrée en file.
+- **Débit au moment du match, jamais pendant l'attente.** `startOnlineMatch()`
+  contrôle KYC et soldes des deux camps, débite la mise de chacun, puis crée la
+  session ; toute défaillance rembourse intégralement. Une annulation ou un
+  refus avant acceptation ne débite rien.
+- **Commission société 10 %.** À la fin, le vainqueur reçoit `mise × 2 × 0,9`
+  (900 Ar pour une mise de 500 Ar) ; une nulle rend sa mise à chaque camp. Les
+  libellés du wallet distinguent Défi et Matchmaking.
+- **Les deux backends** appliquent les mêmes règles : `apps/api/server.js` +
+  `live/matchmaking.js` (SQLite, files mémoire) et `api/_lib/game_rt.js`
+  (Vercel/Supabase, files `matchmaking_queue` / `pending_matches` avec la
+  colonne `wager`, migration `0003_matchmaking_wager.sql`).
+- **Abandon d'une partie locale** : `finishVariante()` publie désormais
+  `over: true` et le bouton d'abandon choisit `Fanorona.resign()` d'après le
+  mode du jeu affiché — le bandeau « Reprendre » ne réapparaît plus après un
+  abandon en Fanoron 5 / 3.
+- **Dock de messagerie** : un clic hors du dock (liste ou conversation) le
+  referme ; un clic dedans ne ferme rien. Le bouton Retour de la conversation
+  ramène à la liste sans fermer le dock.
+
+## Préparation de 3 s, animations et annulation (28/11/2026)
+
+**Une seule préparation pour les trois plateaux.** Le serveur (`apps/api/games/prep.js`,
+`PREP_MS = 3000`) fixe `prepUntil` à la résolution du tirage (Tsivy) ou à l'ouverture de la
+session (Dimy/Telo). `server.js` publie cet instant avec `serverNow` **au moment de l'envoi**
+(`publicState`) : les deux joueurs comptent donc sur la même horloge, et `applyMove` /
+`tickClock` sont refusés/gelés jusqu'à la fin. En local, `Fanorona.startPreparation(3000)`
+applique exactement la même fenêtre. Le compte à rebours `#prep-count` est une pastille fixe
+au-dessus du voile du tirage (z-index 330 contre 320), invisible pendant le choix des faces
+et pilotée par le `ticker` global. Les pions, le bouton Annuler et l'IA locale sont bloqués
+pendant toute la fenêtre ; le premier coup de l'IA est programmé **après** elle.
+
+**Animations.** `games/fanorona-anim.js` est le seul système des trois plateaux : il compare
+deux tableaux de cases (`plan`, fonction pure et testée), fait glisser le pion en 260 ms
+(`left`/`top`, `cubic-bezier(.2,.7,.3,1)`) et retire les captures avec `.captured` (fondu +
+`scale`, 200 ms, **une par une** le long de la ligne). Les réapparitions de l'annulation sont
+un fondu inverse. `prefers-reduced-motion` court-circuite l'attente. Le Tsivy et les variantes
+passent tous par `animateTsivy` / `animateVariante` ; un état serveur plus récent pendant une
+animation est peint par la fin de l'animation en cours, sans chevauchement.
+
+**Annulation.** Bouton `#btn-undo` (« Annuler le coup »), visible uniquement en entraînement
+local contre l'IA. La pile garde un point de décision par début de mon tour : annuler dépile
+le tour courant et restaure le précédent, donc **mon coup et la réponse de l'IA** — plusieurs
+fois de suite. Le journal des coups est tronqué, les compteurs recalculés, et l'annulation
+est animée en sens inverse. Désactivé hors tour, pendant une animation, pendant la
+préparation, pendant que l'IA joue, ou quand la pile n'a rien à défaire.
+
+**Messagerie.** La fenêtre de conversation flottante (`.chat-pop`) porte, à côté de la croix
+**Fermer**, un bouton **Retour** (`data-pop-back`) qui referme la fenêtre ET rouvre la liste
+du dock (`chatDockOpen = true`) sans fermer la messagerie. La croix garde son comportement
+(clic extérieur et brouillon conservés).
+
+
 ## Classement — l'organisation de la maquette « proposition 2 » (13/10/2026)
 
 Le **podium passe en tête**, pleine largeur, et porte le **sélecteur de portée**
@@ -355,6 +419,27 @@ depuis les **instantanés réels** de `games` (migration `006`), avec les pério
 | Données antérieures | les parties jouées avant la livraison de la migration `006` n'ont pas d'instantané : `_backfill_elo.js` les reconstitue depuis `users.elo` + les écarts enregistrés (mesure seule par défaut, écriture après sauvegarde vérifiée) ; `_sync_compteurs.js` réaligne `users.wins/losses` sur l'historique |
 | Volume affiché | `/api/games/history` sert au plus **50 lignes** : la période « A » de la courbe montre donc **au plus 50 points**, même pour un compte à 188 parties |
 | Jeu de test | `_seed_parties_elo.js` étoffe l'historique d'un compte (par défaut « Ny Angola », porté à **50 parties**, 912 → 1084) sans toucher aux données existantes : insertion **avant** la plus ancienne partie, ancre sur `users.elo`, adversaire dédié et manifeste d'annulation |
+
+## Barre latérale mobile et plateau sans fonds parasites (28/11/2026)
+
+Sous **860 px**, le bouton burger ouvre désormais une **barre latérale** (et non
+un panneau déroulant sous la barre) : `#hdr-menu` est fixé au bord gauche, sur
+toute la hauteur, large de `min(320px, 86vw)`, précédé d'un voile `#hdr-scrim`
+qui ferme au clic. Il porte la marque, la croix de fermeture (44 px), puis
+Recherche (champ **déplié** dès l'ouverture), Vérification d'identité et
+Contraste — les **mêmes nœuds** que la barre, déplacés par `rangerEntete()`
+(avec le panneau de résultats, qui sinon passerait sous le voile) ; au-dessus de
+860 px tout revient en place et le burger disparaît. Modèle modal : voile z 74 /
+tiroir z 75, `role="dialog"` + `aria-modal`, piège de focus, Échap, focus rendu
+au burger, page figée (`html.drawer-ouvert`) et **fondu** au lieu du glissement
+en mouvement réduit.
+
+Sur le plateau, le skin « Plateau Nuit d'Anosy » **ne peint plus rien** : ses
+deux règles (`::before` indigo `inset: 12.5%` + halo de 36 px) dessinaient un
+cadre vide autour de la plaque — exactement les « fonds parasites » retirés de
+l'écran de partie. Le catalogue, l'achat et l'équipement des skins restent en
+place (achats passés conservés) ; seul `fx-trace` (traînée du dernier coup)
+continue de s'afficher sur le plateau.
 
 ## Limites
 

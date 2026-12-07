@@ -1,4 +1,4 @@
-﻿/* =========================================================
+/* =========================================================
    D-aôna — Utilitaires HTTP : fichiers statiques (anti-traversée),
    corps borné, IP cliente, jetons Bearer, limitation de débit,
    réponses JSON.
@@ -7,6 +7,7 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
+const zlib = require("node:zlib");
 const Auth = require("./auth");
 
 const ROOT = path.resolve(__dirname, "../web");
@@ -16,10 +17,82 @@ const MIME = { ".html":"text/html",".css":"text/css",".js":"application/javascri
   ".json":"application/json",".png":"image/png",".jpg":"image/jpeg",".jpeg":"image/jpeg",
   /* Le visuel du partenaire est un WebP (`assets/ad/`) : sans ce type déclaré,
      il partait en `application/octet-stream` et l'image ne s'affichait pas. */
-  ".webp":"image/webp",
+  ".webp":"image/webp",".avif":"image/avif",
   ".svg":"image/svg+xml",".ico":"image/x-icon",".woff":"font/woff",".woff2":"font/woff2",".txt":"text/plain" };
+
+/* ---------- Compression ----------
+   Constat d'audit (2026-12-05) : 100 % du code partait EN CLAIR. `index.html`
+   pèse 1 006 Ko ; en brotli il tombe à ~220 Ko (-78 %). Sur 3G malgache, c'est
+   la différence entre 8 s et 2 s de premier affichage, et c'est de la data
+   payée par le joueur. */
+const COMPRESSIBLE = /^(text\/|application\/(javascript|json|xml)|image\/svg)/i;
+const MIN_COMPRESS_BYTES = 1024;
+const BROTLI_OPTS = {
+  params: {
+    /* Qualité 5 : ~10x plus rapide que 11 pour ~10 % de gain en moins. Le
+       fichier est de toute façon mémorisé (voir `_cache`). */
+    [zlib.constants.BROTLI_PARAM_QUALITY]: 5,
+    [zlib.constants.BROTLI_PARAM_SIZE_HINT]: 1 << 20,
+  },
+};
+
+/* Cache des corps transformés (compressés), indexé par contenu.
+   Sans lui, la page d'accueil serait recompressée à chaque visite — coût CPU
+   inutile pour un fichier qui ne change qu'au déploiement. Borné à 64 entrées :
+   au-delà, on vide (un déploiement remet le cache à zéro par la clé mtime). */
+const _cache = new Map();
+const CACHE_MAX = 64;
+function cachedBody(key, make) {
+  if (_cache.has(key)) {
+    const v = _cache.get(key);
+    _cache.delete(key); _cache.set(key, v);   // rafraîchit l'ordre (LRU simple)
+    return v;
+  }
+  const v = make();
+  if (_cache.size >= CACHE_MAX) _cache.delete(_cache.keys().next().value);
+  _cache.set(key, v);
+  return v;
+}
+
+function pickEncoding(req) {
+  const accept = String(req.headers["accept-encoding"] || "").toLowerCase();
+  if (accept.includes("br")) return "br";
+  if (accept.includes("gzip")) return "gzip";
+  return null;
+}
+
+function compress(buf, enc) {
+  if (enc === "br") return zlib.brotliCompressSync(buf, BROTLI_OPTS);
+  return zlib.gzipSync(buf, { level: 6 });
+}
+
+/* Politique de cache. Deux familles de fichiers doivent être relues à chaque
+   visite : ceux qui changent à chaque déploiement (`index.html` embarque toute
+   l'application, `config.js` porte la configuration) et les DONNÉES éditoriales
+   (`assets/ad/pubs.json` — son propre README promet une modification visible
+   sans redémarrage ; un cache d'un jour l'a contredit pendant les tests).
+   Tout le reste (scripts de jeu, images, polices) peut vivre en cache un jour.
+   L'ETag (mtime + taille) rend le rechargement quasi gratuit : 304 sans corps. */
+function cacheHeadersFor(relPath) {
+  const p = relPath.replace(/\\/g, "/");
+  if (p === "/index.html" || p === "/config.js") return "no-cache";
+  if (p.toLowerCase().endsWith(".json")) return "no-cache";
+  return "public, max-age=86400, stale-while-revalidate=604800";
+}
+
 function serveStatic(req, res) {
-  let urlPath = decodeURIComponent(new URL(req.url, "http://x").pathname);
+  /* `decodeURIComponent` LÈVE sur une séquence invalide. Un simple `GET /%ZZ`
+     tuait le processus avant toute authentification : une requête, aucun
+     compte, tous les joueurs déconnectés (le serveur héberge aussi l'état des
+     parties en mémoire). Le refus est donc local et explicite. */
+  let urlPath;
+  try {
+    urlPath = decodeURIComponent(new URL(req.url, "http://x").pathname);
+  } catch (e) {
+    res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
+    res.end("Requête malformée");
+    return;
+  }
   if (urlPath === "/" || urlPath === "/index.html") urlPath = "/index.html";
   // Servir les uploads (avatars) depuis le dossier du serveur
   let filePath;
@@ -33,10 +106,44 @@ function serveStatic(req, res) {
   fs.stat(filePath, (err, stats) => {
     if (err || !stats.isFile()) { res.writeHead(404); res.end("Not found"); return; }
     const ext = path.extname(filePath).toLowerCase();
+    const type = MIME[ext] || "application/octet-stream";
+    const etag = `W/"${stats.mtimeMs.toString(36)}-${stats.size.toString(36)}"`;
+
+    const baseHeaders = {
+      "Content-Type": type,
+      "Cache-Control": cacheHeadersFor(urlPath),
+      ETag: etag,
+      "Last-Modified": stats.mtime.toUTCString(),
+      "Access-Control-Allow-Origin": "*",
+    };
+
+    /* Revalidation : rien à envoyer, le client garde sa copie. C'est ce qui
+       rend un F5 quasi gratuit (avant : `no-store` partout = 1 386 Ko
+       retéléchargés à chaque visite). */
+    const reqTag = req.headers["if-none-match"];
+    if (reqTag && reqTag === etag) {
+      res.writeHead(304, baseHeaders);
+      res.end();
+      return;
+    }
+
+    const encoding = COMPRESSIBLE.test(type) ? pickEncoding(req) : null;
+    if (encoding) baseHeaders["Vary"] = "Accept-Encoding";
+
     fs.readFile(filePath, (e, data) => {
       if (e) { res.writeHead(500); res.end("Error"); return; }
-      res.writeHead(200, { "Content-Type": MIME[ext] || "application/octet-stream", "Cache-Control": "no-store" });
-      res.end(data);
+      let body = data;
+      if (encoding && data.length >= MIN_COMPRESS_BYTES) {
+        const key = `${filePath}|${encoding}|${stats.mtimeMs}|${stats.size}`;
+        body = cachedBody(key, () => compress(data, encoding));
+        baseHeaders["Content-Encoding"] = encoding;
+      }
+      /* `Content-Length` explicite : tout partait en chunked, ce qui interdit
+         à la fois la barre de progression et le recyclage de connexion. */
+      baseHeaders["Content-Length"] = body.length;
+      if (req.method === "HEAD") { res.writeHead(200, baseHeaders); res.end(); return; }
+      res.writeHead(200, baseHeaders);
+      res.end(body);
     });
   });
 }
@@ -108,13 +215,30 @@ function readBody(req, maxBytes = 64 * 1024) {
 }
 function respond(res, obj, code = 200) {
   /* `no-store` : une réponse d'API (classement, historique) ne doit jamais être
-     servie depuis un cache navigateur ou proxy. */
-  res.writeHead(code, {
-    "Content-Type": "application/json",
+     servie depuis un cache navigateur ou proxy.
+     `charset=utf-8` explicite : `application/json` sans charset est décodé en
+     UTF-8 par les navigateurs (RFC 8259) mais PAS par la plupart des clients
+     tiers (curl, PowerShell, scripts), qui affichaient « D-aÃ´na ».
+     Compression : l'historique du portefeuille pesait 186 Ko de JSON NON
+     compressé (premier poste réseau après l'HTML). `res.req` est disponible
+     sur toute réponse HTTP de Node ; sans lui on ne peut pas négocier. */
+  const body = Buffer.from(JSON.stringify(obj), "utf8");
+  const enc = body.length > MIN_COMPRESS_BYTES && res.req ? pickEncoding(res.req) : null;
+  const headers = {
+    "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
     "Access-Control-Allow-Origin": "*",
-  });
-  res.end(JSON.stringify(obj));
+    "Content-Length": body.length,
+  };
+  let payload = body;
+  if (enc) {
+    payload = compress(body, enc);
+    headers["Content-Encoding"] = enc;
+    headers["Vary"] = "Accept-Encoding";
+    headers["Content-Length"] = payload.length;
+  }
+  res.writeHead(code, headers);
+  res.end(payload);
 }
 
 

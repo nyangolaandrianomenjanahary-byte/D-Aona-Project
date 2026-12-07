@@ -1,6 +1,10 @@
 "use strict";
 
-const { ensureSchema, getDbUrl, pool } = require("../api/_lib/db");
+/* Applique `supabase/schema.sql` puis amorce les droits d'administration.
+   Utilisable en local ET en CI : `DATABASE_URL` (ou SUPABASE_DB_URL /
+   POSTGRES_URL) suffit. Idempotent — le schéma est écrit en `IF NOT EXISTS`. */
+
+const { ensureSchema, getDbUrl, getPool } = require("../api/_lib/db");
 
 async function main() {
   if (!getDbUrl()) {
@@ -10,7 +14,7 @@ async function main() {
   console.log("[setup:supabase] Application de supabase/schema.sql et initialisation des droits admin...");
   await ensureSchema();
   console.log("[setup:supabase] Base Supabase prête.");
-  await pool().end();
+  await getPool().end();
 }
 
 main().catch((err) => {

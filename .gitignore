@@ -78,7 +78,7 @@ apps/api/test_ui_scenarios.fixed.js
 apps/api/_plateau_source.png
 
 # Captures des audits locales : images de contrôle, jamais du code.
-audit-*/shots/
+audit-*/
 
 # ---------- Brouillons racine ----------
 tasks/

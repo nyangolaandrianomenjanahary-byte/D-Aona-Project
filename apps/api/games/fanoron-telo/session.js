@@ -18,6 +18,7 @@
 "use strict";
 
 const E = require("./engine");
+const prep = require("../prep");
 /* L Elo est CELUI DU SOCLE : un seul bareme pour les trois plateaux, donc un
    seul classement. `computeEloDelta` vit dans le moteur du Tsivy. */
 const { computeEloDelta } = require("../fanoron-tsivy/engine");
@@ -42,7 +43,13 @@ class GameSession {
     this.over = false;
     this.moves = [];
     this.clock = { 1: format.time, 2: format.time };
+    /* Pas de tirage ici non plus : la préparation démarre avec la session. */
+    this.prepUntil = prep.begin();
   }
+
+  /* Fenêtre de préparation PARTAGÉE par les trois plateaux (games/prep.js). */
+  isPreparing() { return prep.isPreparing(this); }
+  prepRemaining() { return prep.remaining(this); }
 
   getLegalMoves() {
     return E.legalMoves(this.state);
@@ -50,6 +57,7 @@ class GameSession {
 
   applyMove(move) {
     if (this.over) return { ok: false, error: "Partie terminée" };
+    if (this.isPreparing()) return { ok: false, error: "Préparation en cours", state: this.getState() };
     const res = E.applyMove(this.state, move);
     if (!res.ok) return { ok: false, error: res.error };
     const played = res.state.lastMove;
@@ -78,6 +86,7 @@ class GameSession {
 
   tickClock() {
     if (this.over) return null;
+    if (this.isPreparing()) return null;
     const p = this.turn;
     this.clock[p] = Math.max(0, this.clock[p] - 1);
     if (this.clock[p] !== 0) return null;
@@ -118,6 +127,9 @@ class GameSession {
       mode: this.mode,
       format: this.format,
       clock: Object.assign({}, this.clock),
+      /* Fenêtre de préparation (absolue, stable). `serverNow` est ajouté par
+         le socle au moment de l'envoi, jamais ici. */
+      prepUntil: this.prepUntil || 0,
       moves: this.moves.map((m) => Object.assign({}, m)),
       player1: playerOf(this.player1),
       player2: playerOf(this.player2),

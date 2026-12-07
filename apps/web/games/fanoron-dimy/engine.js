@@ -1,65 +1,89 @@
 /* =========================================================
    D-aôna — Fanoron-dimy : moteur de règles (grille 5 × 5)
    ---------------------------------------------------------
-   Le fanorona « moyen » : douze pions par camp, prises par
-   APPROCHE (pions adverses alignés DERRIÈRE la case d'arrivée) et par
-   RETRAIT (pions adverses alignés DERRIÈRE la case de départ). Le
-   déplacement est libre le long des lignes gravées : orthogonal partout,
-   diagonal UNIQUEMENT depuis un point fort ((ligne + colonne) paire),
-   comme sur le plateau Tsivy.
+   MEMES REGLES QUE LE FANORON-TSIVY (plateau de reference) : le seul ecart
+   entre les deux plateaux est geometrique — 5 rangees x 5 colonnes au lieu de
+   5 x 9, donc 12 pions par camp au lieu de 22.
 
-   Une prise n'est jamais obligatoire ; elle met fin au coup (pas de
-   chaîne dans cette variante — hypothèse consignée dans README.md).
+   Les regles elles-memes vivent dans UN SEUL fichier, le moteur commun
+   `games/fanorona-rules.js` (cree ici pour 5 x 5). Ce module n'ajoute que ce
+   que ce plateau demande en plus :
 
-   Ce fichier est la SEULE source des règles : le navigateur le charge
-   comme script (`window.FanoronDimy`) et les tests le `require()`.
-   Aucune dépendance DOM, aucune horloge : toutes les fonctions sont
-   PURES (l'état reçu n'est jamais modifié).
+     - une representation PLATE (`board[i]`, `i = ligne * 5 + colonne`) pour
+       l'interface et le protocole serveur, convertie en grille 2D au passage ;
+     - le compteur de « pietinement » (nulle apres SILENT_LIMIT demi-coups
+       sans prise), qui n'existe pas sur le Tsivy.
+
+   Aucune dependance DOM, aucune horloge : toutes les fonctions sont PURES
+   (l'etat recu n'est jamais modifie). Le navigateur le charge comme script
+   (`window.FanoronDimy`, apres `games/fanorona-rules.js`) et les tests le
+   `require()`.
 
    Numérotation des cases (identique au rendu), index = ligne * 5 + colonne :
 
-        0  1  2  3  4
-        5  6  7  8  9
-       10 11 12 13 14
-       15 16 17 18 19
-       20 21 22 23 24
+         0  1  2  3  4
+         5  6  7  8  9
+        10 11 12 13 14
+        15 16 17 18 19
+        20 21 22 23 24
    ========================================================= */
 (function (root, factory) {
-  const api = factory();
+  const R = (root && root.FanoronaRules)
+    || (typeof require === "function" ? require("../fanorona-rules.js") : null);
+  const api = factory(R);
   if (typeof module === "object" && module.exports) module.exports = api;
   if (root) root.FanoronDimy = api;
-})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+})(typeof globalThis !== "undefined" ? globalThis : this, function (R) {
   "use strict";
 
-  /* ---------- Constantes du jeu ---------- */
-  const ROWS = 5;
-  const COLS = 5;
+  if (!R || typeof R.create !== "function") {
+    throw new Error("Fanoron-dimy : games/fanorona-rules.js doit etre charge avant engine.js");
+  }
+
+  const G = R.create({ rows: 5, cols: 5 });
+
+  const ROWS = G.ROWS;
+  const COLS = G.COLS;
   const SIZE = 5;
-  const CELLS = ROWS * COLS;
-  const PAWNS_PER_PLAYER = 12;
-  /* Nulle de « piétinement » : 60 demi-coups sans la moindre prise. Le
-     fanorona ne connaît pas la nulle par répétition, mais une partie sans
+  const CELLS = G.CELLS;
+  const PAWNS_PER_PLAYER = G.PAWNS_PER_PLAYER;
+  /* Nulle de « pietinement » : 60 demi-coups sans la moindre prise. Le
+     fanorona ne connait pas la nulle par repetition, mais une partie sans
      prise ne peut pas se conclure — mieux vaut l'annoncer que boucler. */
   const SILENT_LIMIT = 60;
-
   const REASON = { CAPTURE: "capture", BLOCKED: "blocage", DRAW: "nulle" };
+  const DIRS = G.DIRS;
 
-  const DIRS = [];
-  for (let dr = -1; dr <= 1; dr++)
-    for (let dc = -1; dc <= 1; dc++)
-      if (dr || dc) DIRS.push([dr, dc]);
-
-  /* ---------- Petits utilitaires ---------- */
   const index = (r, c) => r * COLS + c;
   const rowOf = (i) => Math.floor(i / COLS);
   const colOf = (i) => i % COLS;
   const other = (p) => (p === 1 ? 2 : 1);
   const onBoard = (i) => Number.isInteger(i) && i >= 0 && i < CELLS;
-  const inBoard = (r, c) => r >= 0 && r < ROWS && c >= 0 && c < COLS;
+  const inBoard = (r, c) => G.inBoard(r, c);
   /* Point fort : seule une intersection « étoile / losange » du plateau
-     gravé porte des diagonales. Un pas diagonal conserve la parité de
-     (r + c), donc départ et arrivée sont tous deux des points forts. */
-  const strong = (r, c) => (r + c) % 2 === 0;
+     gravé porte des diagonales (meme regle que le moteur commun). */
+  const strong = (r, c) => G.even(r, c);
+
+  /* ---------- Conversions plat <-> grille 2D ---------- */
+  function toGrid(board) {
+    const g = [];
+    for (let r = 0; r < ROWS; r++) g.push(board.slice(r * COLS, (r + 1) * COLS));
+    return g;
+  }
+  function fromGrid(grid) {
+    const b = [];
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) b.push(grid[r][c]);
+    return b;
+  }
+  /* Chaine 2D du moteur commun : `visited` y est un ensemble de "r,c". */
+  function toChain2d(chain) {
+    if (!chain) return null;
+    const visited = new Set();
+    for (let i = 0; i < chain.visited.length; i++) {
+      visited.add(rowOf(chain.visited[i]) + "," + colOf(chain.visited[i]));
+    }
+    return { pos: [rowOf(chain.from), colOf(chain.from)], visited, lastDir: chain.lastDir };
+  }
 
   function countPieces(board, player) {
     let n = 0;
@@ -67,23 +91,9 @@
     return n;
   }
 
-  /* Position de départ : deux rangées pleines par camp, rangée centrale
-     alternée, centre vide — 12 pions de chaque côté, 1 point libre. */
-  function initialBoard() {
-    const b = new Array(CELLS).fill(0);
-    for (let c = 0; c < COLS; c++) {
-      b[index(0, c)] = 2;
-      b[index(1, c)] = 2;
-      b[index(3, c)] = 1;
-      b[index(4, c)] = 1;
-    }
-    b[index(2, 0)] = 2;
-    b[index(2, 1)] = 1;
-    b[index(2, 3)] = 1;
-    b[index(2, 4)] = 2;
-    return b;
-  }
-
+  /* Position de depart : deux rangees pleines par camp, rangee centrale
+     alternee, centre vide — 12 pions de chaque cote, 1 point libre. */
+  const initialBoard = () => fromGrid(G.initialGrid());
 
   /* ---------- Création / copie d'état ---------- */
   function createState(opts) {
@@ -99,6 +109,7 @@
       board,
       turn: o.turn === 2 ? 2 : 1,
       silent: Number.isInteger(o.silent) ? o.silent : 0,
+      chain: null,
       over: false,
       winner: 0,
       reason: null,
@@ -116,6 +127,9 @@
       board: state.board.slice(),
       turn: state.turn,
       silent: state.silent || 0,
+      chain: state.chain
+        ? { from: state.chain.from, visited: state.chain.visited.slice(), lastDir: state.chain.lastDir.slice() }
+        : null,
       over: !!state.over,
       winner: state.winner || 0,
       reason: state.reason || null,
@@ -123,57 +137,41 @@
     };
   }
 
-  /* Signature compacte : plateau + trait. Sert aux tests et aux tables. */
+  /* Signature compacte : plateau + trait (+ pion en chaine). Sert aux tests,
+     aux tables et aux gardes de repetition. */
   function key(state) {
-    return state.board.join("") + "|" + state.turn;
+    return state.board.join("") + "|" + state.turn + (state.chain ? "|" + state.chain.from : "");
   }
 
   /* ---------- Coups ---------- */
-  /* Pions adverses consécutifs à partir de (r, c), dans la direction (dr, dc). */
-  function ray(board, r, c, dr, dc, enemy) {
-    const out = [];
-    let rr = r, cc = c;
-    while (inBoard(rr, cc) && board[index(rr, cc)] === enemy) {
-      out.push(index(rr, cc));
-      rr += dr;
-      cc += dc;
-    }
-    return out;
-  }
-
   /* Tous les coups possibles d'un pion donné. Un couple (départ, arrivée)
      peut produire DEUX coups : approche et retrait, avec des prises
      différentes. Les deux sont proposés — c'est le joueur qui choisit. */
-  function movesFrom(board, from, me) {
+  function movesFrom(board, from, me, chain) {
     if (!onBoard(from) || board[from] !== me) return [];
-    const enemy = other(me);
-    const r = rowOf(from), c = colOf(from);
-    const out = [];
-    for (let d = 0; d < DIRS.length; d++) {
-      const dr = DIRS[d][0], dc = DIRS[d][1];
-      if (dr !== 0 && dc !== 0 && !strong(r, c)) continue;   // diagonale : points forts seulement
-      const nr = r + dr, nc = c + dc;
-      if (!inBoard(nr, nc) || board[index(nr, nc)] !== 0) continue;   // chemin bloqué
-
-      const apr = ray(board, nr + dr, nc + dc, dr, dc, enemy);
-      const ret = ray(board, r - dr, c - dc, -dr, -dc, enemy);
-      const to = index(nr, nc);
-      if (apr.length) out.push({ from, to, dir: [dr, dc], kind: "apr", cap: apr });
-      if (ret.length) out.push({ from, to, dir: [dr, dc], kind: "ret", cap: ret });
-      if (!apr.length && !ret.length) out.push({ from, to, dir: [dr, dc], kind: "paika", cap: [] });
-    }
-    return out;
+    const raw = G.movesFrom(toGrid(board), rowOf(from), colOf(from), me, toChain2d(chain));
+    return raw.map((m) => ({
+      from,
+      to: index(m.to[0], m.to[1]),
+      dir: m.dir,
+      kind: m.kind,
+      cap: m.cap.map((p) => index(p[0], p[1])),
+    }));
   }
 
   /* Tous les coups du joueur au trait, les plus gourmands d'abord : quand
      l'interface propose `{ from, to }` sans préciser le sens, c'est la prise
-     la plus forte qui l'emporte. */
+     la plus forte qui l'emporte. Pendant une CHAINE, seuls les coups du pion
+     en chaine sont legaux. */
   function legalMoves(state) {
     if (!state || state.over) return [];
     const me = state.turn;
+    if (state.chain) {
+      return movesFrom(state.board, state.chain.from, me, state.chain).filter((m) => m.cap.length);
+    }
     let all = [];
     for (let i = 0; i < CELLS; i++)
-      if (state.board[i] === me) all = all.concat(movesFrom(state.board, i, me));
+      if (state.board[i] === me) all = all.concat(movesFrom(state.board, i, me, null));
     return all.sort((a, b) => b.cap.length - a.cap.length);
   }
 
@@ -195,7 +193,10 @@
   }
 
   /* Applique un coup et rend un NOUVEL état. Aucun effet de bord :
-     l'état d'entrée reste intact (l'appelant décide de le remplacer). */
+     l'état d'entrée reste intact (l'appelant décide de le remplacer).
+     PRISE EN CHAÎNE (règle du Tsivy) : tant que le pion qui vient de prendre
+     peut encore prendre, la main NE PASSE PAS — `chain` porte alors sa
+     position, les cases déjà parcourues et la direction d'où il vient. */
   function applyMove(state, move) {
     const m = findLegal(state, move);
     if (!m) return { ok: false, error: "illegal", state };
@@ -205,10 +206,23 @@
     board[m.to] = state.turn;
     for (let i = 0; i < m.cap.length; i++) board[m.cap[i]] = 0;
 
+    let chain = null;
+    let turn = other(state.turn);
+    if (m.cap.length) {
+      const visited = state.chain ? state.chain.visited.slice() : [m.from];
+      visited.push(m.to);
+      const suite = { from: m.to, visited, lastDir: m.dir.slice() };
+      if (movesFrom(board, m.to, state.turn, suite).some((x) => x.cap.length)) {
+        chain = suite;
+        turn = state.turn;
+      }
+    }
+
     const next = {
       board,
-      turn: other(state.turn),
+      turn,
       silent: m.cap.length ? 0 : (state.silent || 0) + 1,
+      chain,
       over: false,
       winner: 0,
       reason: null,
@@ -218,7 +232,20 @@
     next.over = st.over;
     next.winner = st.winner;
     next.reason = st.reason;
-    return { ok: true, state: next, move: m };
+    return { ok: true, state: next, move: m, chain: !!chain };
+  }
+
+  /* Clôt la chaîne en cours : la main passe à l'adversaire. C'est le geste
+     « Terminer la prise » du plateau — la chaîne n'est jamais obligatoire. */
+  function endChain(state) {
+    if (!state || state.over) return { ok: false, error: "Partie terminée", state };
+    if (!state.chain) return { ok: false, error: "Pas de chaîne active", state };
+    const next = Object.assign({}, state, { chain: null, turn: other(state.turn) });
+    const st = status(next);
+    next.over = st.over;
+    next.winner = st.winner;
+    next.reason = st.reason;
+    return { ok: true, state: next, gameOver: st.over, winner: st.winner, reason: st.reason };
   }
 
   /* ---------- Fin de partie ---------- */
@@ -231,20 +258,18 @@
     if (!opp) return { over: true, winner: state.turn, reason: REASON.CAPTURE };
     if (!me) return { over: true, winner: other(state.turn), reason: REASON.CAPTURE };
     if ((state.silent || 0) >= SILENT_LIMIT) return { over: true, winner: 0, reason: REASON.DRAW };
-    if (!legalMoves(state).length) return { over: true, winner: other(state.turn), reason: REASON.BLOCKED };
+    /* Une chaîne en cours n'est pas un blocage : son pion vient de prendre,
+       il lui reste forcément une prise (sinon la chaîne serait close). */
+    if (!state.chain && !legalMoves(state).length) {
+      return { over: true, winner: other(state.turn), reason: REASON.BLOCKED };
+    }
     return { over: false, winner: 0, reason: null };
-  }
-
-  /* Score matériel, du point de vue de `player`. */
-  function material(state, player) {
-    return countPieces(state.board, player) - countPieces(state.board, other(player));
   }
 
   return {
     ROWS, COLS, SIZE, CELLS, PAWNS_PER_PLAYER, SILENT_LIMIT, REASON, DIRS,
     index, rowOf, colOf, other, onBoard, inBoard, strong, countPieces,
     initialBoard, createState, clone, key,
-    ray, movesFrom, legalMoves, findLegal, isLegal, applyMove, status, material,
+    movesFrom, legalMoves, findLegal, isLegal, applyMove, endChain, status,
   };
 });
-

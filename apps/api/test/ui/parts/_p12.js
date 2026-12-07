@@ -5,6 +5,25 @@ async function s11_chat(browser) {
   const A = await ensure(browser, "A");
   const C = await ensure(browser, "C");
 
+  /* La base JETABLE ne contient pas le jeu de démonstration : on crée un
+     contact réel (amitié) pour que la messagerie ait une conversation à
+     mesurer. Sans cela, l'écran sort par son état vide légitime. */
+  await step("mise en place : un contact réel pour la messagerie", async () => {
+    const add = await uiAddFriend(A, C.pseudo);
+    if (add !== true) return add;
+    await goScreen(C.page, "friends");
+    const seen = await until(C.page, () => {
+      const p = document.getElementById("freq-panel");
+      return !!p && !!p.querySelector("[data-accept]");
+    }, 9000);
+    if (!seen) return "la demande d'ami n'est pas arrivée chez le contact";
+    await C.page.locator("#freq-panel [data-accept]").first().click();
+    await sleep(1300);
+    await A.page.reload({ waitUntil: "domcontentloaded" });
+    await sleep(1700);
+    return true;
+  });
+
   await step("le tiroir de messagerie s'ouvre et liste les joueurs connus", async () => {
     await goScreen(A.page, "home");
     await dismissModals(A.page);
@@ -77,6 +96,46 @@ async function s11_chat(browser) {
     return true;
   });
 
+  /* Retour terrain : « Retour » à côté de Fermer, dans la fenêtre de
+     conversation, doit ramener à la LISTE du dock sans fermer la messagerie. */
+  await step("Retour ramène à la liste de la messagerie sans fermer le dock", async () => {
+    const fenetre = await uiOpenChatPopup(A.page, C.pseudo);
+    if (fenetre !== true) return fenetre;
+    await sleep(400);
+    const aRetour = await A.page.evaluate((p) =>
+      !!document.querySelector(`.chat-pop[data-pop="${p}"] [data-pop-back]`), C.pseudo);
+    if (!aRetour) return "aucun bouton Retour dans la fenêtre de conversation";
+    await A.page.click(`[data-pop-back="${C.pseudo}"]`);
+    await sleep(700);
+    const etat = await A.page.evaluate((p) => ({
+      pop: !!document.querySelector(`.chat-pop[data-pop="${p}"]`),
+      liste: !!document.querySelector("#chat-tray .chat-panel"),
+      fab: !!document.getElementById("chat-fab"),
+    }), C.pseudo);
+    if (etat.pop) return "la fenêtre reste ouverte après Retour";
+    if (!etat.liste) return "la liste de la messagerie n'est pas rouverte";
+    if (!etat.fab) return "le Retour a fermé toute la messagerie";
+    /* Remise en état : le prochain scénario mesure le clic extérieur. */
+    await A.page.click("#chat-fab").catch(() => {});
+    await sleep(400);
+    return true;
+  });
+
+  /* Fermeture automatique du DOCK (liste de la messagerie) au clic extérieur :
+     pas besoin de recliquer sur la bulle. */
+  await step("un clic hors du dock de messagerie le referme automatiquement", async () => {
+    await A.page.click("#chat-fab");
+    await sleep(500);
+    const ouvert = await A.page.evaluate(() => !!document.querySelector("#chat-tray .chat-panel"));
+    if (!ouvert) return "le dock ne s'ouvre pas au clic sur la bulle";
+    await A.page.mouse.click(20, 300);
+    await sleep(600);
+    const encore = await A.page.evaluate(() => !!document.querySelector("#chat-tray .chat-panel"));
+    if (encore) return "le dock reste ouvert après un clic extérieur";
+    const bulle = await A.page.evaluate(() => !!document.getElementById("chat-fab"));
+    return bulle ? true : "la bulle de messagerie a disparu";
+  });
+
   await step("un clic À L'EXTÉRIEUR de la fenêtre la referme et garde le brouillon", async () => {
     /* Un point NEUTRE de la page : hors de toute fenêtre et sans action propre,
        sinon le clic extérieur naviguerait au passage et fausserait la mesure. */
@@ -130,6 +189,7 @@ const SCENARIOS = [
   ["S1", "Authentification : inscription, session, déconnexion, reconnexion", () => s1_auth(BROWSER)],
   ["S2", "Navigation : chaque écran s'ouvre et se remplit", () => s2_nav(BROWSER)],
   ["S3", "Entraînement contre l'IA : assistant, plateau, tirage au sort, coups", () => s3_ai(BROWSER)],
+  ["S3B", "Variantes 5×5 et 3×3 : préparation, animation et annulation", () => s3b_variantes(BROWSER)],
   ["S4", "Amis : recherche, demande, acceptation, liste", () => s4_friends(BROWSER)],
   ["S5", "Partie classée en ligne : matchmaking et tirage au sort", () => s5_online(BROWSER)],
   ["S6", "Partie en ligne : coups diffusés, spectateur, abandon", () => s6_online_play(BROWSER)],

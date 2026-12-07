@@ -56,6 +56,10 @@ function rehydrateSession(row) {
 /* Met à jour l'horloge écoulée depuis le dernier instantané sans setInterval */
 function applyElapsedClock(session) {
   if (!session || session.over || session.phase !== "play") return null;
+  if (typeof session.isPreparing === "function" && session.isPreparing()) {
+    session._lastTickMs = Date.now();
+    return null;
+  }
   if (session.turn !== 1 && session.turn !== 2) return null;
   const nowMs = Date.now();
   const prevMs = session._lastTickMs || nowMs;
@@ -221,6 +225,41 @@ async function createGameSession(p1Id, p2Id, mode, formatId, wager, gameId, call
   return { sessionId, session: gs };
 }
 
+/* Création d'un match classé AVEC mise (backend Vercel). Mêmes règles que le
+   serveur local : contrôle KYC/solde, débit des deux joueurs au moment de la
+   création, remboursement intégral si la session ne peut pas être créée. */
+async function startOnlineMatch(p1Id, p2Id, format, game, wager) {
+  const amount = parseInt(wager, 10) || 0;
+  if (amount < 500) return { ok: false, error: "Mise minimale de 500 Ar requise" };
+  if (amount > 100000) return { ok: false, error: "Mise maximale : 100000 Ar" };
+  const p1 = await User.getById(p1Id);
+  const p2 = await User.getById(p2Id);
+  if (!p1 || !p2 || !p1.id || !p2.id) return { ok: false, error: "Joueur introuvable" };
+  if (!p1.kyc || !p2.kyc) return { ok: false, error: "KYC requis pour jouer avec une mise" };
+  const b1 = await Wallet.getBalance(p1.id);
+  const b2 = await Wallet.getBalance(p2.id);
+  if (!b1 || b1.balance < amount) return { ok: false, error: `Solde insuffisant pour ${p1.pseudo}` };
+  if (!b2 || b2.balance < amount) return { ok: false, error: `Solde insuffisant pour ${p2.pseudo}` };
+  let paid1 = false, paid2 = false;
+  try {
+    await Wallet.spend(p1.id, amount, `Mise matchmaking vs ${p2.pseudo}`);
+    paid1 = true;
+    await Wallet.spend(p2.id, amount, `Mise matchmaking vs ${p1.pseudo}`);
+    paid2 = true;
+    const created = await createGameSession(p1.id, p2.id, "online", format, amount, game);
+    await emitUser(p1.id, await walletPayload(p1.id));
+    await emitUser(p2.id, await walletPayload(p2.id));
+    return { ok: true, created };
+  } catch (e) {
+    if (paid1) await Wallet.credit(p1.id, amount, "Remboursement matchmaking").catch(() => {});
+    if (paid2) await Wallet.credit(p2.id, amount, "Remboursement matchmaking").catch(() => {});
+    await emitUser(p1.id, await walletPayload(p1.id)).catch(() => {});
+    await emitUser(p2.id, await walletPayload(p2.id)).catch(() => {});
+    console.error("matchmaking: création de session", e);
+    return { ok: false, error: "Création du match impossible — mise remboursée" };
+  }
+}
+
 async function handleGameEnd(session, winner, reason, callerId = null, callerEvents = null) {
   if (!session || session._ended) return;
   session._ended = true;
@@ -253,16 +292,18 @@ async function handleGameEnd(session, winner, reason, callerId = null, callerEve
   }
 
   let gain = 0;
-  if (session.mode === "defi" && session.wager > 0) {
+  const wagered = session.wager > 0 && (session.mode === "defi" || session.mode === "online");
+  if (wagered) {
+    const label = session.mode === "defi" ? "Défi" : "Matchmaking";
     if (draw) {
-      await Wallet.credit(session.player1.id, session.wager, "Défi nul - mise rendue");
-      if (isRealGame) await Wallet.credit(session.player2.id, session.wager, "Défi nul - mise rendue");
+      await Wallet.credit(session.player1.id, session.wager, `${label} nul - mise rendue`);
+      if (isRealGame) await Wallet.credit(session.player2.id, session.wager, `${label} nul - mise rendue`);
     } else if (winner === 1) {
       gain = Math.round(session.wager * 2 * 0.9);
-      await Wallet.credit(session.player1.id, gain, `Gain défi vs ${session.player2.pseudo}`);
+      await Wallet.credit(session.player1.id, gain, `Gain ${label} vs ${session.player2.pseudo}`);
     } else if (isRealGame && winner === 2) {
       gain = Math.round(session.wager * 2 * 0.9);
-      await Wallet.credit(session.player2.id, gain, `Gain défi vs ${session.player1.pseudo}`);
+      await Wallet.credit(session.player2.id, gain, `Gain ${label} vs ${session.player1.pseudo}`);
     }
   }
 
@@ -452,24 +493,47 @@ async function handleRtAction(user, msg) {
         return { ok: true, events };
       }
 
+      const wager = parseInt(msg.wager, 10) || 0;
+      if (wager < 500) {
+        events.push({ type: "matchmaking", status: "error", message: "Mise minimale de 500 Ar requise — les matchs gratuits ne sont pas autorisés" });
+        events.push({ type: "error", message: "Mise minimale de 500 Ar requise — les matchs gratuits ne sont pas autorisés" });
+        return { ok: true, events };
+      }
+      if (wager > 100000) {
+        events.push({ type: "matchmaking", status: "error", message: "Mise maximale : 100000 Ar" });
+        events.push({ type: "error", message: "Mise maximale : 100000 Ar" });
+        return { ok: true, events };
+      }
+      if (!user.kyc) {
+        events.push({ type: "matchmaking", status: "error", message: "KYC requis pour jouer avec une mise" });
+        events.push({ type: "error", message: "KYC requis pour jouer avec une mise" });
+        return { ok: true, events };
+      }
+      const ubal = await Wallet.getBalance(user.id);
+      if (!ubal || ubal.balance < wager) {
+        events.push({ type: "matchmaking", status: "error", message: "Solde insuffisant pour cette mise" });
+        events.push({ type: "error", message: "Solde insuffisant pour cette mise" });
+        return { ok: true, events };
+      }
+
       const matched = await tx(async (c) => {
         await c.query("DELETE FROM matchmaking_queue WHERE user_id = $1", [user.id]);
         const opp = await c.one(
-          "SELECT * FROM matchmaking_queue WHERE game = $1 AND format = $2 AND mode = 'online' AND user_id <> $3 ORDER BY created_at ASC LIMIT 1 FOR UPDATE SKIP LOCKED",
-          [game, fmt, user.id]
+          "SELECT * FROM matchmaking_queue WHERE game = $1 AND format = $2 AND wager = $3 AND mode = 'online' AND user_id <> $4 ORDER BY created_at ASC LIMIT 1 FOR UPDATE SKIP LOCKED",
+          [game, fmt, wager, user.id]
         );
         if (opp) {
           await c.query("DELETE FROM matchmaking_queue WHERE user_id = $1", [opp.user_id]);
           const key = "PM-" + crypto.randomBytes(4).toString("hex").toUpperCase();
           await c.query(
-            "INSERT INTO pending_matches (match_key, p1_id, p2_id, p1_ready, p2_ready, format, game) VALUES ($1,$2,$3,false,false,$4,$5)",
-            [key, user.id, opp.user_id, fmt, game]
+            "INSERT INTO pending_matches (match_key, p1_id, p2_id, p1_ready, p2_ready, format, game, wager) VALUES ($1,$2,$3,false,false,$4,$5,$6)",
+            [key, user.id, opp.user_id, fmt, game, wager]
           );
           return { key, opp };
         }
         await c.query(
-          "INSERT INTO matchmaking_queue (user_id, game, format, mode, elo, pseudo) VALUES ($1,$2,$3,'online',$4,$5)",
-          [user.id, game, fmt, user.elo || 1100, user.pseudo]
+          "INSERT INTO matchmaking_queue (user_id, game, format, mode, elo, pseudo, wager) VALUES ($1,$2,$3,'online',$4,$5,$6)",
+          [user.id, game, fmt, user.elo || 1100, user.pseudo, wager]
         );
         return null;
       });
@@ -479,15 +543,15 @@ async function handleRtAction(user, msg) {
         events.push({
           type: "match_found", matchKey: matched.key,
           opponent: { pseudo: p2.pseudo, elo: p2.elo, id: p2.id },
-          format: fmt, game, playerNum: 1,
+          format: fmt, game, playerNum: 1, wager,
         });
         await emitUser(p2.id, {
           type: "match_found", matchKey: matched.key,
           opponent: { pseudo: user.pseudo, elo: user.elo, id: user.id },
-          format: fmt, game, playerNum: 2,
+          format: fmt, game, playerNum: 2, wager,
         });
       } else {
-        events.push({ type: "matchmaking", status: "searching" });
+        events.push({ type: "matchmaking", status: "searching", wager });
       }
       return { ok: true, events };
     }
@@ -525,13 +589,23 @@ async function handleRtAction(user, msg) {
       const otherId = user.id === pm.p1_id ? pm.p2_id : pm.p1_id;
       await emitUser(otherId, stMsg);
       if (pm.p1_ready && pm.p2_ready) {
-        const created = await createGameSession(pm.p1_id, pm.p2_id, "online", pm.format, 0, pm.game);
+        const started = await startOnlineMatch(pm.p1_id, pm.p2_id, pm.format, pm.game, pm.wager);
+        if (!started.ok) {
+          const cancel = { type: "match_cancelled", matchKey: key };
+          const err = { type: "error", message: started.error };
+          events.push(cancel);
+          events.push(err);
+          await emitUser(otherId, cancel);
+          await emitUser(otherId, err);
+          return { ok: true, events };
+        }
+        const created = started.created;
         const startForMe = {
           type: "game_start", sessionId: created.sessionId,
           playerNum: user.id === pm.p1_id ? 1 : 2,
           game: created.session.game, state: created.session.getState(),
           opponent: user.id === pm.p1_id ? created.session.player2 : created.session.player1,
-          mode: "online", format: created.session.format, wager: 0,
+          mode: "online", format: created.session.format, wager: pm.wager || 0,
         };
         events.push(startForMe);
       }

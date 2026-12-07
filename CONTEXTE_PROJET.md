@@ -125,6 +125,57 @@
 > Cette section est mise à jour par `update_log.js` (planifiée chaque jour à 09 h 00).
 > Chaque entrée = date + fichiers modifiés/ajoutés/supprimés (empreintes). Aucune donnée client.
 
+<!-- JOURNAL_AUTO_START -->
+## 2026-12-07
+**Modifiés :** `config.js`, `manifest.json`, `index.html`, `AUDIT-COMPLET.md`, `build-vercel.js`
+**Ajoutés :** `1796538547214-recto-2806e9be.png`, `1796538547214-verso-a5753293.png`, `1796538548730-recto-2806e9be.png`, `1796538548730-verso-a5753293.png`, `1796538548848-recto-2806e9be.png`, `1796538548848-verso-a5753293.png`, `1796538548607-recto-2806e9be.png`, `1796538548607-verso-a5753293.png`, `1796538547381-recto-2806e9be.png`, `1796538547381-verso-a5753293.png`, `avatar_468_1796538567781.png`, `CORRECTIFS-VAGUE-3.md`
+
+## 2026-12-06
+**Modifiés :** `routes.finance.js`, `store.finance.js`, `http.js`, `server.js`, `_p14.js`, `test_auth.js`, `test_scenarios.js`, `test_ui_scenarios.js`, `_inline.js`, `pubs.json`, `index.html`, `ADMIN_API.md`, `API-CONTRACT.md`, `gen-db-model.js`, `schema.sql`
+**Ajoutés :** `031_deposit_requests.sql`, `1795899216572-recto-2806e9be.png`, `1795899216572-verso-a5753293.png`, `1795899370622-recto-2806e9be.png`, `1795899370622-verso-a5753293.png`, `1795899544562-recto-2806e9be.png`, `1795899544562-verso-a5753293.png`, `1795899724605-recto-2806e9be.png`, `1795899724605-verso-a5753293.png`, `1795899868568-recto-2806e9be.png`, `1795899868568-verso-a5753293.png`, `1795900072362-recto-2806e9be.png`, `1795900072362-verso-a5753293.png`, `1795900270437-recto-2806e9be.png`, `1795900270437-verso-a5753293.png`, `1795900544002-recto-2806e9be.png`, `1795900544002-verso-a5753293.png`, `1795900674075-recto-2806e9be.png`, `1795900674075-verso-a5753293.png`, `1795900675569-recto-2806e9be.png`, `1795900675569-verso-a5753293.png`, `1795899112939-recto-2806e9be.png`, `1795899112939-verso-a5753293.png`, `1795899380323-recto-2806e9be.png`, `1795899380323-verso-a5753293.png`, `1795899554317-recto-2806e9be.png`, `1795899554317-verso-a5753293.png`, `1795899734258-recto-2806e9be.png`, `1795899734258-verso-a5753293.png`, `1795899878300-recto-2806e9be.png`, `1795899878300-verso-a5753293.png`, `1795900082036-recto-2806e9be.png`, `1795900082036-verso-a5753293.png`, `1795900280136-recto-2806e9be.png`, `1795900280136-verso-a5753293.png`, `1795900440131-recto-2806e9be.png`, `1795900440131-verso-a5753293.png`, `1795900675640-recto-2806e9be.png`, `1795900675640-verso-a5753293.png`, `1795899122640-recto-2806e9be.png`, `1795899122640-verso-a5753293.png`, `1795900449992-recto-2806e9be.png`, `1795900449992-verso-a5753293.png`, `1795900675489-recto-2806e9be.png`, `1795900675489-verso-a5753293.png`, `1795900761974-recto-2806e9be.png`, `1795900761974-verso-a5753293.png`, `1795900858991-recto-2806e9be.png`, `1795900858991-verso-a5753293.png`, `1795900674199-recto-2806e9be.png`, `1795900674199-verso-a5753293.png`, `1795900772477-recto-2806e9be.png`, `1795900772477-verso-a5753293.png`, `1795900860632-recto-2806e9be.png`, `1795900860632-verso-a5753293.png`, `1795900860759-recto-2806e9be.png`, `1795900860759-verso-a5753293.png`, `1795899218724-recto-2806e9be.png`, `1795899218724-verso-a5753293.png`, `1795900546095-recto-2806e9be.png`, `1795900546095-verso-a5753293.png`, `1795900860492-recto-2806e9be.png`, `1795900860492-verso-a5753293.png`, `1795900915448-recto-2806e9be.png`, `1795900915448-verso-a5753293.png`, `1796482982217-recto-2806e9be.png`, `1796482982217-verso-a5753293.png`, `1795900859145-recto-2806e9be.png`, `1795900859145-verso-a5753293.png`, `1795900925119-recto-2806e9be.png`, `1795900925119-verso-a5753293.png`, `1796482983725-recto-2806e9be.png`, `1796482983725-verso-a5753293.png`, `1796482983816-recto-2806e9be.png`, `1796482983816-verso-a5753293.png`, `1796482983603-recto-2806e9be.png`, `1796482983603-verso-a5753293.png`, `1796482982325-recto-2806e9be.png`, `1796482982325-verso-a5753293.png`, `1796483219211-recto-2806e9be.png`, `1796483219211-verso-a5753293.png`, `1796491998080-recto-2806e9be.png`, `1796491998080-verso-a5753293.png`, `1796483220741-recto-2806e9be.png`, `1796483220741-verso-a5753293.png`, `1796491999487-recto-2806e9be.png`, `1796491999487-verso-a5753293.png`, `1796483220861-recto-2806e9be.png`, `1796483220861-verso-a5753293.png`, `1796491999563-recto-2806e9be.png`, `1796491999563-verso-a5753293.png`, `1796483220621-recto-2806e9be.png`, `1796483220621-verso-a5753293.png`, `1796491999379-recto-2806e9be.png`, `1796491999379-verso-a5753293.png`, `1796504593425-recto-2806e9be.png`, `1796504593425-verso-a5753293.png`, `1796483219331-recto-2806e9be.png`, `1796483219331-verso-a5753293.png`, `1796491998189-recto-2806e9be.png`, `1796491998189-verso-a5753293.png`, `1796504595132-recto-2806e9be.png`, `1796504595132-verso-a5753293.png`, `1796504595274-recto-2806e9be.png`, `1796504595274-verso-a5753293.png`, `1796504595012-recto-2806e9be.png`, `1796504595012-verso-a5753293.png`, `1796511027413-recto-2806e9be.png`, `1796511027413-verso-a5753293.png`, `1796511498160-recto-2806e9be.png`, `1796511498160-verso-a5753293.png`, `1796524269868-recto-2806e9be.png`, `1796524269868-verso-a5753293.png`, `1796528019929-recto-2806e9be.png`, `1796528019929-verso-a5753293.png`, `1796504593602-recto-2806e9be.png`, `1796504593602-verso-a5753293.png`, `1796511028900-recto-2806e9be.png`, `1796511028900-verso-a5753293.png`, `1796511499666-recto-2806e9be.png`, `1796511499666-verso-a5753293.png`, `1796524271307-recto-2806e9be.png`, `1796524271307-verso-a5753293.png`, `1796528021594-recto-2806e9be.png`, `1796528021594-verso-a5753293.png`, `1796511028993-recto-2806e9be.png`, `1796511028993-verso-a5753293.png`, `1796511499793-recto-2806e9be.png`, `1796511499793-verso-a5753293.png`, `1796524271418-recto-2806e9be.png`, `1796524271418-verso-a5753293.png`, `1796528021694-recto-2806e9be.png`, `1796528021694-verso-a5753293.png`, `1796511028792-recto-2806e9be.png`, `1796511028792-verso-a5753293.png`, `1796511499556-recto-2806e9be.png`, `1796511499556-verso-a5753293.png`, `1796524271203-recto-2806e9be.png`, `1796524271203-verso-a5753293.png`, `1796528021469-recto-2806e9be.png`, `1796528021469-verso-a5753293.png`, `1796511027543-recto-2806e9be.png`, `1796511027543-verso-a5753293.png`, `1796511498291-recto-2806e9be.png`, `1796511498291-verso-a5753293.png`, `1796524269968-recto-2806e9be.png`, `1796524269968-verso-a5753293.png`, `1796528020069-recto-2806e9be.png`, `1796528020069-verso-a5753293.png`, `deposit_policy.js`, `robustness.js`, `avatar_441_1795899211051.jpg`, `avatar_441_1795899365051.jpg`, `avatar_441_1795899539041.jpg`, `avatar_441_1795899719080.jpg`, `avatar_441_1795899863047.jpg`, `avatar_441_1795900066800.jpg`, `avatar_441_1795900264996.jpg`, `avatar_441_1795900538581.jpg`, `avatar_447_1795900695336.png`, `avatar_451_1795900879603.png`, `avatar_455_1796483002194.png`, `avatar_460_1796483240070.png`, `avatar_460_1796492018473.png`, `avatar_464_1796504614660.png`, `avatar_468_1796511048358.png`, `avatar_468_1796511518054.png`, `avatar_468_1796524289910.png`, `avatar_468_1796528040472.png`, `yas-nperf-1200.avif`, `yas-nperf-1200.webp`, `yas-nperf-800.avif`, `yas-nperf-800.webp`, `plateau_clean-1400.avif`, `plateau_clean-1400.webp`, `plateau_clean-500.avif`, `plateau_clean-500.webp`, `plateau_clean-900.avif`, `plateau_clean-900.webp`, `plateau_clean-fallback.jpg`, `_gen_variants.py`, `AUDIT-COMPLET.md`, `CORRECTIFS-VAGUE-1.md`, `CORRECTIFS-VAGUE-2.md`, `a11y-ui.md`, `api-security.md`, `clickpath.md`, `code-perf.md`, `data-contract.md`, `01-home-1440.png`, `02-social-google-fake.png`, `03-social-confirm-result.png`, `04-login-375.png`, `05-home-auth-1440.png`, `06-home-full.png`, `07-play.png`, `08-play-night.png`, `09-play-step2.png`, `10-play-step4.png`, `11-play-step2-mode.png`, `12-play-step1-retry.png`, `13-play-mode.png`, `14-play-ai-selected.png`, `15-play-recap-ai.png`, `16-board-ai.png`, `17-board-play.png`, `18-after-move.png`, `19-spectate-modal.png`, `20-wallet.png`, `21-deposit-modal.png`, `22-wallet-after.png`, `23-ranks.png`, `24-profile.png`, `25-match.png`, `26-wallet-375.png`, `30-login-sans-social.png`, `31-deposit-new.png`, `32-depot-en-attente.png`, `40-board-avif.png`, `0004_rls_serverless_tables.sql`, `0005_deposit_requests.sql`
+**Supprimés :** `plateau_clean.png`, `plateau_clean.webp`, `plateau_exact.svg`
+
+
+## 2026-11-28 — Matchmaking payant, abandon local et dock (entrée MANUELLE)
+
+**Exigences.** « Le matchmaking doit être payant, avec une mise choisie par le
+joueur et une commission de 10 % pour la société. » « Après un abandon en
+Fanoron 5 / 3, le bandeau Reprendre ne doit plus revenir. » « Un clic en dehors
+du dock de messagerie doit le refermer. »
+
+**Décisions verrouillées.** Mise **librement choisie** (500 Ar min, 100 000 Ar
+max, jetons 500/1 000/2 000 + montant personnalisé), appariement **à mise
+égale**, débit des deux camps **à la création du match** (jamais pendant la
+file), **commission 10 %** (le vainqueur touche 90 % du pot ; nulle = mises
+rendues), Elo inchangé, KYC obligatoire, **les deux backends** alignés.
+
+**Causes trouvées.**
+1. `finishVariante()` ne publiait jamais `over: true` : `playLive` gardait un
+   état non terminé et `hasActiveGame()` rallumait « Reprendre ».
+2. `#btn-resign` testait `S.currentSession` avant le jeu local : une session
+   résiduelle pouvait envoyer un `resign` serveur au lieu de
+   `Fanorona.resign()`.
+3. `closeChatPopupsOutside()` sortait immédiatement quand aucune fenêtre de
+   conversation n'était ouverte et ne regardait jamais `chatDockOpen`.
+
+**Mise en œuvre.** Files de matchmaking clées `jeu/format/mise` ;
+`startOnlineMatch()` (contrôle KYC/soldes, débit, remboursement intégral en cas
+d'échec) dans `apps/api/server.js` et `api/_lib/game_rt.js` ; paiement
+`handleGameEnd()` étendu aux parties `online` ; colonne `wager` dans
+`matchmaking_queue` / `pending_matches` (+ migration
+`0003_matchmaking_wager.sql`) ; assistant de partie (étape 2 mise, récapitulatif
+mise/pot/commission, CTA et fenêtres d'attente) ; HUD « Match classé — mise … × 2 ».
+Abandon local : publication `over: true` et choix du `resign` d'après le mode
+affiché. Dock : fermeture sur clic extérieur, dans les deux états.
+
+**Preuves.** `npm --prefix apps/api test` : **342/342** scénarios, Telo 85/85,
+Dimy 99/99, animation OK, structure OK. UI : S3B **6/6** (abandon inclus), S5+S6
+**19/19** (débit 500 Ar et gain 900 Ar vérifiés), S11 **11/11** (dock inclus),
+S13 **20/20**. `_check_html.js` OK ; `node --check` OK sur les deux backends.
+Wallet audité : deux débits de 500 Ar à la création, crédit de 900 Ar au
+vainqueur, solde du perdant = avant − 500.
+**Modifiés :** `test.js`
+
 ## 2026-11-07 — Correction back-office, étapes 4 et 5 : fiche joueur, colonnes de dates, scan facial, portes du dépôt (entrée MANUELLE)
 
 **Exigences.** « Examiner » ouvre une fiche joueur (téléphone, e-mail, création,
@@ -4796,3 +4847,294 @@ appelé depuis `refreshUser()`, dix vues, `App.adminShow`) · `test/ui/parts/_p2
 **Modifiés :** `index.html`, `manifest.json`, `stat-index.json`
 **Ajoutés :** `4f5df6a8a05f8db15c517bcca0cb054ba5e19088a5ee5f3c01a0900244b2edea.json`
 <!-- JOURNAL_AUTO_END -->
+
+
+## 2026-11-28 — Harmonisation Fanorona : logo officiel + moteur de règles unique
+
+**Décisions retenues** (arbitrées par le demandeur, à appliquer jusqu'au bout) :
+
+- **Logo** : `Logo/Logo final/logo.svg` (source JAMAIS modifiée) est copié tel quel
+  dans `apps/web/assets/logo/logo.svg`, puis affiché dans la topbar (`.logo-mark` →
+  `img.logo-img`). Le SVG porte sa propre plaque 1080 × 1080 : aucun fond, aucune
+  teinte, aucun filtre ajoutés par le CSS. Vérifications d'intégration : SHA-256
+  identique à la source, XML valide, `HTTP 200 image/svg+xml`, rendu 34 × 34 opaque.
+- **Un seul moteur de règles** : `apps/web/games/fanorona-rules.js`
+  (`create({ rows, cols })`) — approche, retrait, prises en chaîne, déplacement
+  libre, diagonales des points forts. Le plateau n'est plus qu'une configuration :
+  9 × 5 (Tsivy, 22 pions) et 5 × 5 (Dimy, 12 pions). Les trois copies
+  (interface Tsivy, moteur serveur Tsivy, moteur Dimy) n'en font plus qu'une.
+- **Fanorona 5 = règles du 9** : seule la règle manquante (prise en chaîne) est
+  ajoutée ; géométrie 5 × 5 / 12 pions conservée. `end_chain` sert aux deux plateaux.
+- **Fanorona 3** : ses règles (pose puis glisse, alignement, sans prise) NE changent
+  pas — seul son écran doit être harmonisé.
+- **Écran unique (option A)** : les trois modes doivent se jouer sur `#screen-board`
+  (route `#/board`), avec le même en-tête, les mêmes panneaux, les mêmes boutons et
+  les mêmes comportements ; seuls le plateau et le texte du règlement changent.
+  « Nouvelle partie » disparaît (le Fanorona 9 n'en a aucune) ; fin de partie =
+  modale de résultat + « Retour aux jeux ».
+
+**Livré et vérifié le 2026-11-28** : logo intégré ; moteur commun en place ;
+Dimy aligné sur les règles du Tsivy (interface, serveur, tests, README) ;
+`endChain` publié dans l'état de session. Preuves : `npm test` (7 suites) sortie 0,
+harnais Dimy 99/99, `test/variantes.js` 53/53, `test/structure.js` OK,
+`tools/_variantes_verif.js` « TOUT PASSE », `tools/_check_html.js` script compilé,
+sondes navigateur sans erreur JS (45 cases / 22 pions / tirage / coup joué).
+
+**Reste à faire** : lot 3 (écran unique — variantes sur `#/board`, suppression de
+`renderLive`/`#pg-live-slot`/`variant-match.js`) et lot 4 (modale de fin et
+règlement paramétrés par mode). Ne pas commencer le lot 3 sans rejouer
+`test_ui_scenarios.js` à la fin.
+
+
+### Lot 3 & 4 — écran unique et règlement par plateau (suite du 2026-11-28)
+
+**Un seul écran de partie.** `FANORON_VARIANTS[].screen` vaut `board` pour les
+trois plateaux : Dimy et Telo se jouent sur `#/board`, dans le cadre du Tsivy
+(`page-head`, deux `.player-bar`, plateau, `chain-bar`, panneaux « Rapport de
+force » et « Actions »). `Fanorona` porte les trois : `startVariante({ game })`
+monte le plateau du dossier de jeu dans `#fanorona-board`, délègue l'interaction
+au contrôleur (`ui.js`), l'IA (`ai.js`) et le rendu (`board.js`) ; `refreshVariante`
+remplit les mêmes nœuds DOM que le Tsivy. `applyVarianteState` peint l'état
+autoritaire d'une partie en ligne.
+
+**Supprimés** : `renderLive`, `#pg-live-slot`, `#pg-live-new` (« Nouvelle
+partie » : le Fanorona 9 n'en a aucune), `variant-match.js`, `resultatPartie`.
+`ecranDeJeu()` ne sert plus qu'à la documentation ; les aiguillages se font sur
+`game !== "fanoron-tsivy"`.
+
+**Règlement** : `App.rulesModal(jeu)` — table `REGLES` (une entrée par plateau)
+et `MANIFESTS_PIONS` (22 / 12 / 3). Sans argument, la modale rend le règlement du
+plateau EN COURS. La modale de fin affiche « pions restants » sur le total du
+plateau joué.
+
+**Vérifié** : `npm test` (7 suites) sortie 0 · `test_ui_scenarios.js` 135/135,
+« aucune erreur JavaScript » · `tools/_variantes_verif.js` réécrit pour l'écran
+unique → TOUT PASSE (Dimy 25 intersections / 24 pions, Telo 9 / pose, Tsivy 45,
+règlement nommé par plateau, aucune carte 04/04) · `_check_html.js` compilé.
+Sondes navigateur : coup humain joué en Dimy (prise) et pose en Telo, IA en
+réponse, aucune erreur JS.
+
+**Reste à vérifier en recette** (non couvert par les sondes automatiques) :
+partie de variante EN LIGNE ou en DÉFI (deux comptes, appariement, `end_chain`),
+et la reprise d'une partie locale de variante après rechargement (instantané
+`localStorage` via `Fanorona.setOnState`). CSS mort `.vm-*` / `.pg-live*` encore
+présent dans `index.html` (inerte, à retirer lors d'une passe dédiée).
+
+
+### Les 7 corrections du PDF « prompt_corrections_daona » (2026-11-28)
+
+Prompt d'origine : `Downloads/prompt_corrections_daona.pdf` (4 pages, ReportLab).
+Hypothèses retenues telles quelles : bouton à deux états pour « Notifications
+push » · footer pleine largeur dont **seul l'entourage** est transparent, barre
+sombre inchangée · scroll actif y compris sur l'écran de partie, sans gêner les
+gestes du plateau.
+
+1. **Navigation → footer** : nouveau `.footer` (`#mainFooter`) fixé en bas,
+   **pleine largeur, fond transparent**, `pointer-events: none` (la zone vide
+   laisse passer les clics) ; la barre `.lgtab` reste **identique** (fond, rayon,
+   ombre, pastille) et passe en `position: static` dans ce conteneur. La réserve
+   du document (`body`/`#screens`, `--tabbar-h` + `--tabbar-offset` +
+   `--safe-bottom`) est conservée ; le clavier mobile fait glisser le footer.
+2. **Scroll** : la coquille « plein écran » desktop (`body.is-fill`, ≥ 1081 px)
+   figeait la hauteur (`100dvh`) et rognait le débordement — **la page ne
+   défilait pas**. Hauteurs repassées en `auto`, `overflow: visible`, écran actif
+   et colonnes à la hauteur de leur contenu : mesuré, Classement 1055 px et Profil
+   1484 px à 1440 × 900, tous deux défilants (avant : 900 px, figés).
+3. **Profil → « Notifications push »** : vrai `<button>` deux états
+   (`aria-pressed`, libellés « Activées »/« Désactivées », couleurs distinctes,
+   zone 128 × 44 px) ; les deux autres réglages restent des commutateurs. État
+   **persistant** (`localStorage.daona_settings`, rechargé au démarrage).
+4. **Accueil** : les blocs ne défilent plus en interne (`body.is-fill .hg-scroll`
+   en `overflow: visible`) — les 3 à 4 éléments rendus sont visibles, la page
+   porte le défilement ; aucune donnée inventée, état vide conservé.
+5. **Plateaux F3/F5/F9 — fonds parasites** : **déjà supprimés** par l'écran
+   unique (lot 3). Vérifié en remontant le DOM depuis `#fanorona-board` : seuls
+   `body` (fond de page) et la plaque peignent ; aucun panneau, aucune ombre.
+   **Régression corrigée le 28/11/2026** : le skin de plateau équipé les
+   réintroduisait (rectangle indigo en `::before` + halo sombre de 36 px sur
+   `#board-stage`) — règle et bascule retirées, voir la section du 28/11 en fin
+   de document.
+6. **Fanorona 9 — pions hors cadre** : mesuré aux trois tailles (1440×900,
+   768×1024, 390×844). Marges du plateau : 42/61/65/66 px contre un rayon de pion
+   de 19 px (bureau et tablette), 22/31/34/34 px contre 10 px (mobile) —
+   **aucun pion ne touche ni ne dépasse le cadre**. Captures : `_shots/f9-*.png`.
+7. **Logo Connexion/Inscription** : le fichier final `Logo/Logo final/logo.svg`
+   (déjà copié à l'identique, SHA-256 vérifié) est affiché **tel quel** dans
+   `.wb-brand-tile` (`alt="D-aôna"`, ratio carré conservé, 58 px / 52 px en
+   mobile) — plus de pastille verte ni de SVG de substitution ; le formulaire
+   reste visible sur mobile.
+
+**Preuves** : `node test_ui_scenarios.js` → **135/135**, « aucune erreur
+JavaScript » ; `npm test` → sortie 0 (7 suites) ; `tools/_check_html.js` →
+script compilé, balises équilibrées ; sondes navigateur dédiées (footer 1440/768/
+390 px, scroll desktop, bouton « Notifications push » + persistance après
+rechargement, marque de connexion, géométrie du plateau 3 tailles).
+
+
+### Sélecteur de date sans préréglage + en-tête mobile avec menu burger (2026-11-28)
+
+Demande : « supprimer les propositions de préréglage de tous les calendriers » et
+« en-tête mobile : Burger, Logo, Reprendre, Amis, Notifications, Solde, Photo ;
+menu burger : Recherche (haut), KYC, Contraste (bas) ». Ordinateur inchangé.
+
+**Calendrier** — l'application n'en a qu'un (`<dialog id="wl-cal">`, filtre
+wallet). Supprimés : le groupe `#wl-cal-chips` (les six pastilles « Dates
+exactes / ± 1 / ± 2 / ± 3 / ± 7 / ± 14 jours »), le CSS `.wl-cal-chips` /
+`.wl-cal-chip`, la fonction `wlCalChips()`, ses quatre appels et l'écoute déléguée
+du groupe. `wlCal.pad` reste à `0` : la plage appliquée est **exactement** celle
+qui est cliquée. Vérifié : ouverture, 61 jours rendus, aucune pastille, 1er clic =
+début (`tx-from`), 2e clic = plage (`tx-to`), libellé « Du 4 nov. au 10 nov. »,
+fermeture. Le filtre de période du wallet (« Toutes les dates / 30 jours / plus de
+30 jours ») n'est pas un calendrier : laissé tel quel.
+
+**En-tête mobile (≤ 860 px)** — bouton `#btn-burger` en première position
+(`aria-expanded`, `aria-controls`, `aria-haspopup="dialog"`) et tiroir
+`#hdr-menu` (voir la section du 28/11 en fin de document pour le passage du
+panneau déroulant à la barre latérale). En mobile, les trois contrôles qui ne
+tiennent pas y sont **déplacés** (`#top-searchbar`, `#tb-kyc`, `#btn-theme` —
+mêmes nœuds, donc mêmes gestionnaires, aucun doublon ; `#top-search-results`
+voyage avec la recherche) et la barre suit l'ordre : Burger · Logo · Reprendre ·
+Amis · Notifications · Solde · Photo. Au-dessus de 860 px, `rangerEntete()` les
+remet devant « Amis » et le burger disparaît : l'ordinateur est identique à
+avant. « Reprendre » devient une icône sous 860 px (libellé conservé en
+`aria-label`).
+
+**Mesures** : 360 / 390 / 768 px → barre `[burger, logo, resume, amis, notifs,
+solde, photo]`, `scrollWidth = largeur de l'écran` (aucun débordement), aucun
+chevauchement, barre sur une ligne (50 px) ; tiroir ouvert (voir plus bas) = les
+trois nœuds absents de la barre, fermé après KYC. 1440 px → barre d'origine
+`[logo, resume, spacer, recherche, KYC, thème, amis, notifs, solde, avatar]`,
+burger masqué. `test_ui_scenarios.js` → **135/135** et « aucune erreur
+JavaScript » ; `npm test` → sortie 0 ; `_check_html.js` → script compilé.
+
+### Barre latérale mobile + plateau sans fonds parasites (2026-11-28)
+
+Demande (retour terrain, capture annotée) : « il faut que le burger s'affiche en
+barre latéral quand je le développe dans la version mobile », « enlever les
+éléments où il y a des croix (c'est dans le board des jeux) ».
+
+**1. Le burger devient un TIROIR (≤ 860 px).** `#hdr-menu` n'est plus une feuille
+déroulante à 12 px des bords sous la barre : c'est un panneau `position: fixed`,
+collé au bord gauche, de la hauteur de l'écran (`top: 0; bottom: 0`), large de
+`min(320px, 86vw)`, coins arrondis à droite, ombre `--shadow`, qui glisse en
+220 ms (`hdrDrawerIn`) — remplacé par un FONDU si `prefers-reduced-motion`.
+Un voile `#hdr-scrim` (z 74, `rgba(5,5,10,.45)`) ferme au clic extérieur ; le
+tiroir est en z 75 : au-dessus de la barre d'onglets (40), du FAB de messagerie
+(60) et des panneaux ancrés (72), sous les modales (400) et les toasts (500).
+En-tête interne : marque « D-aôna » + croix 44 × 44 (`#hdr-menu-close`) ; puis
+Recherche, Vérification d'identité, Contraste (lignes de 44 px minimum).
+`role="dialog" aria-modal="true"` sur le tiroir, `aria-haspopup="dialog"` sur le
+burger.
+
+Ce que le tiroir a exigé de plus :
+- la recherche est **dépliée** dès l'ouverture : `SearchToggle.open(silent)`
+  (nouveau paramètre) pour ne pas focaliser le champ — sinon le clavier tactile
+  sortait au premier tap sur le burger ; `.hdr-menu-search .searchbar` neutralise
+  aussi `position`/`left`/`top` de la règle mobile `.topbar-search.open`, qui la
+  sortait du flux et la posait PAR-DESSUS l'en-tête du tiroir ;
+- le **panneau de résultats** (`#top-search-results`) voyage avec la recherche
+  (même déplacement par `rangerEntete()`), en `position: static` dans le tiroir :
+  laissé dans la barre, il aurait été recouvert par le voile ;
+- **verrou de défilement** : `html.drawer-ouvert` fige la page — l'ancien panneau
+  se refermait au moindre défilement, ce qui n'est pas le geste d'un tiroir ;
+- **focus** : la croix reçoit le focus à l'ouverture, Tab reste dans le tiroir
+  (piège de focus), Échap / voile / sélection referment et rendent le focus au
+  burger ; un redimensionnement qui repasse en ordinateur ferme le tiroir sans
+  voler le focus ;
+- suppressions : `placerMenuBurger()` (plus de repère `top` à recalculer) et
+  l'écoute `scroll` de fermeture.
+
+**2. Les fonds du plateau sont retirés.** La capture montrait deux surfaces vides
+autour de la plaque : un rectangle gris (dégradé indigo, `inset: 12.5%`) et un halo
+sombre qui faisait lire la zone comme une grande carte blanche. Ce n'était pas le
+plateau : c'était le **skin de plateau équipé** (« Plateau Nuit d'Anosy »), peint
+par `.screen-board.skin-plateau-anosy::before` + un `box-shadow` de 36 px, et posé
+par `applySkins()` depuis le skin du compte. Les deux règles et la bascule sont
+supprimées : la plaque (`.fp-plate`) est seule sur le fond de page, comme le
+documentait déjà le lot « fonds parasites » du 28/11 (voir plus haut). Le catalogue
+et l'API des skins restent en place (achats passés conservés) ; seul l'effet de
+traînée `fx-trace` continue de peindre sur le plateau.
+
+**Mesures (navigateur réel, compte « Ny Angola », partie d'entraînement Dimy)**
+- 360 × 800, 390 × 844, 768 × 1024 : tiroir `[0, 0, min(320, 86vw), hauteur]`
+  (310 / 320 / 320 px), page figée (`html` et `body` en `overflow: hidden`),
+  `scrollWidth = clientWidth` (aucun débordement), tiroir ouvert ET fermé.
+- Ouverture : focus sur `#hdr-menu-close` ; Tab → `top-q` → `tb-kyc` → `btn-theme`
+  → retour à la croix ; Échap et clic sur le voile referment, focus rendu au
+  burger, `aria-expanded="false"`, champ vidé, résultats effacés.
+- 1440 × 900 : burger masqué, barre d'origine `[logo, resume, spacer, recherche,
+  résultats, KYC, thème, amis, notifs, solde, avatar]`, tiroir fermé —
+  l'ordinateur est inchangé.
+- Plateau 896 × 864 : mêmes géométries qu'avant (plaque 380 × 380, scène 700 × 406)
+  mais plus AUCUNE surface : `#board-stage` n'a ni `::before` ni `box-shadow`, et
+  les pixels relevés là où se trouvaient les bandes grises (`#CECDD7` / `#D0D0D8`
+  avant) valent désormais `#EEEFF5` / `#EEEFF3`, c'est-à-dire le fond de page
+  (gouttière voisine `#ECECF3` / `#EFF0F5`).
+
+**Vérification** : `test_ui_scenarios.js` → **135/135**, « aucune erreur JavaScript
+ni console.error » ; `npm test` (7 suites) → sortie 0 ; `_check_html.js` → script
+compilé, balises équilibrées ; captures jour et nuit à 360 / 390 / 768 / 896 / 1440.
+
+**Fichiers** : `apps/web/index.html` (CSS du tiroir, balisage, JS, règle de skin
+retirée), `CONTEXTE_PROJET.md`, `apps/web/README.md`. Aucun changement de serveur,
+de catalogue ni de base.
+
+
+## 2026-11-28 — Messagerie, entraînement, animations et préparation de partie
+
+**1. Messagerie — bouton Retour.** La fenêtre de conversation flottante (`.chat-pop`)
+reçoit, à côté de la croix **Fermer**, un bouton **Retour** (`data-pop-back`). Il
+referme la fenêtre ET rouvre la liste du dock (`chatDockOpen = true`,
+`refreshContacts()`), sans fermer la messagerie ; le brouillon est conservé comme
+pour la croix, et le focus revient sur le contact. La croix garde son comportement
+exact. Cible tactile ≥ 44 px sur mobile.
+
+**2. Entraînement — Annuler le coup.** Nouveau bouton `#btn-undo` (« Annuler le
+coup ») dans le panneau Actions, visible uniquement en entraînement local contre
+l'IA. Une pile de points de décision (un par début de mon tour) est tenue dans
+l'IIFE `Fanorona` pour les trois plateaux : annuler dépile le tour courant et
+restaure le précédent, donc **mon coup et la réponse de l'IA**. Le journal est
+tronqué, les compteurs recalculés, et la transition est animée en sens inverse.
+Désactivé hors tour, pendant une animation, pendant la préparation, pendant que
+l'IA joue, ou quand la pile n'a rien à défaire ; absent en classée, défi, en ligne
+et à deux joueurs locaux.
+
+**3. Animations partagées.** Nouveau module `apps/web/games/fanorona-anim.js`,
+chargé avant les plateaux : `plan()` (pur, testé) compare deux tableaux de cases ;
+`play()` fait glisser le pion en 260 ms (`left`/`top`, easing doux) et retire les
+captures via `.captured` (fondu + `scale`, 200 ms, **une par une**). Les
+réapparitions de l'annulation sont un fondu inverse. `prefers-reduced-motion`
+court-circuite l'attente. Le Tsivy (`doMove`, `applyServerState`) et les variantes
+(`onVarianteJouee`, `applyVarianteState`) passent tous par ce système ; un état
+serveur plus récent pendant une animation est peint par la fin de l'animation en
+cours, sans chevauchement. `data-cell` est posé sur les pions Tsivy.
+
+**4. Préparation de 3 s synchronisée.** `apps/api/games/prep.js` (nouveau,
+`PREP_MS = 3000`) est la seule source de la fenêtre. Le Tsivy la démarre dans
+`resolveToss()` ; Dimy/Telo à la construction de leur session (pas de tirage en
+ligne). `applyMove` répond « Préparation en cours », `tickClock` est gelé et
+`gameLoop` saute la session ; `getState()` publie `prepUntil` (stable), et
+`server.js` ajoute `serverNow` **au moment de l'envoi** (`publicState`) sans
+toucher la pureté de `getState`. Le client calcule le reliquat, affiche la
+pastille `#prep-count` (z-index 330, au-dessus du voile du tirage à 320) et
+bloque pions, bouton Annuler et IA locale jusqu'à la fin. Le premier coup de l'IA
+est programmé APRÈS la fenêtre ; l'horloge de partie ne démarre qu'à ce moment.
+Les tests de règles neutralisent la préparation (`make()` → `prepUntil = 0`) et
+des tests dédiés vérifient l'horloge gelée et le refus du coup sur les trois
+plateaux.
+
+**Validation.** `npm --prefix apps/api test` : 340/340 scénarios, auth, structure,
+Telo 85/85, Dimy 99/99, animation OK. Interface : S3 (Tsivy) 12/12, S3B (Dimy +
+Telo + état en ligne) 6/6, S5+S6 (en ligne, tirage et coups) 17/17, S11 (messagerie, Retour et
+croix) 10/10, SX sans erreur JavaScript. `_check_html.js` : script compilé,
+balises équilibrées. Preuves d'animation : `data-anim` observé pendant un coup
+sur les trois plateaux ; préparation : compte à rebours visible et clic verrouillé.
+
+**Fichiers.** Ajoutés : `apps/api/games/prep.js`, `apps/web/games/fanorona-anim.js`,
+`apps/web/games/fanorona-anim.test.js`. Modifiés : `apps/api/games/fanoron-tsivy/session.js`,
+`apps/api/games/fanoron-dimy/session.js`, `apps/api/games/fanoron-telo/session.js`,
+`apps/api/server.js`, `apps/api/package.json`,
+`apps/api/test/variantes.js`, `apps/api/test_scenarios.js`,
+`apps/api/test/ui/parts/_p6.js`, `apps/api/test/ui/parts/_p12.js`
+(puis `test_ui_scenarios.js` régénéré), `apps/web/index.html`, `apps/web/README.md`,
+ce journal. Aucune règle de jeu modifiée.

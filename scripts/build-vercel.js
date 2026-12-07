@@ -3,13 +3,32 @@
 const fs = require("fs");
 const path = require("path");
 
+const { spawnSync } = require("node:child_process");
+
 const ROOT = path.resolve(__dirname, "..");
-const SRC = path.join(ROOT, "D-aona", "d-aona-web");
+/* Le frontend livré est `apps/web/` (mono-fichier index.html + assets).
+   L'ancien chemin `D-aona/d-aona-web` n'existe plus : le build échouait
+   AVANT de produire `public/`, donc tout déploiement Vercel sortait en
+   erreur. `api/index.js` cherche aussi `../apps/web`, le repli reste donc
+   correct même si `public/` manquait. */
+const SRC = path.join(ROOT, "apps", "web");
 const OUT = path.join(ROOT, "public");
 
 if (!fs.existsSync(SRC)) {
   console.error("[build-vercel] Source introuvable :", SRC);
   process.exit(1);
+}
+
+/* `apps/web/config.js` porte la seule configuration lue par le navigateur.
+   On le régénère à chaque build depuis l'environnement Vercel, sinon une
+   valeur oubliée dans le fichier versionné piloterait la production. */
+const genConfig = spawnSync(process.execPath, [path.join(__dirname, "gen-web-config.js")], {
+  stdio: "inherit",
+  env: process.env,
+});
+if (genConfig.status !== 0) {
+  console.error("[build-vercel] Échec de la génération de apps/web/config.js");
+  process.exit(genConfig.status || 1);
 }
 
 fs.rmSync(OUT, { recursive: true, force: true });

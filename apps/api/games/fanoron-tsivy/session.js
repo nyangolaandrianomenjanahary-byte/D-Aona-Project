@@ -6,6 +6,7 @@ const {
   ROWS, COLS, DIRS, inBoard, even, countPieces,
   initialGrid, movesFrom, legalMoves, checkWin, computeEloDelta,
 } = require("./engine");
+const prep = require("../prep");
 
 class GameSession {
   constructor(sessionId, player1, player2, mode, format, wager) {
@@ -30,7 +31,15 @@ class GameSession {
     this.over = false;
     this.moves = [];
     this.clock = { 1: format.time, 2: format.time };
+    /* Préparation de 3 s : elle démarre à la RÉSOLUTION du tirage (les deux
+       faces posées), pas à l'ouverture de la session, car la partie n'existe
+       pas encore pendant le choix des faces. */
+    this.prepUntil = null;
   }
+
+  /* Fenêtre de préparation PARTAGÉE par les trois plateaux (games/prep.js). */
+  isPreparing() { return prep.isPreparing(this); }
+  prepRemaining() { return prep.remaining(this); }
 
   getLegalMoves() {
     return legalMoves(this.grid, this.turn, this.chain);
@@ -59,12 +68,16 @@ class GameSession {
     this.starter = this.choices[1] === this.tossSide ? 1 : 2;
     this.turn = this.starter;
     this.phase = "play";
+    /* Le résultat vient d'être diffusé : les deux joueurs reçoivent le MÊME
+       `prepUntil`, donc le compte à rebours est commun. */
+    this.prepUntil = prep.begin();
     return { ok: true, resolved: true, state: this.getState() };
   }
 
   applyMove(move) {
     if (this.over) return { ok: false, error: "Partie terminée" };
     if (this.phase !== "play") return { ok: false, error: "Tirage au sort en cours" };
+    if (this.isPreparing()) return { ok: false, error: "Préparation en cours", state: this.getState() };
     if (this.chain && (this.chain.pos[0] !== move.from[0] || this.chain.pos[1] !== move.from[1]))
       return { ok: false, error: "Prise en chaîne : jouez le pion en chaîne" };
 
@@ -132,6 +145,8 @@ class GameSession {
 
   tickClock() {
     if (this.over) return null;
+    /* L'horloge ne démarre qu'APRÈS la préparation (même règle que le client). */
+    if (this.isPreparing()) return null;
     /* Pendant le CHOIX DES FACES, `this.turn` n'est pas encore attribué : le
        temps ne court pas (règle du tirage). Sans ce garde-fou, l'horloge se
        dotait d'une clé parasite (`clock["null"] = NaN`) — et l'état publié sert
@@ -177,6 +192,10 @@ class GameSession {
       phase: this.phase,
       choices: { 1: this.choices[1], 2: this.choices[2] },
       toss: this.tossSide ? { side: this.tossSide, starter: this.starter, choices: { 1: this.choices[1], 2: this.choices[2] } } : null,
+      /* Fenêtre de préparation (absolue, stable) : le client la compare au
+         `serverNow` publié AU MOMENT DE L'ENVOI (server.js), jamais à son
+         horloge locale. */
+      prepUntil: this.prepUntil || null,
       clock: { ...this.clock },
       moves: this.moves.map((m) => ({
         from: [...m.from], to: [...m.to], dir: [...m.dir], kind: m.kind,

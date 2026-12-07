@@ -7,9 +7,9 @@ const waitVisible = (page, sel, ms = 25000) => until(page, (s) => {
 }, sel, ms);
 
 async function s5_online(browser) {
-  const A = await ensure(browser, "A");
-  const B = await ensure(browser, "B");
-  const C = await ensure(browser, "C", { signup: false });
+  const A = await ensure(browser, "M1");
+  const B = await ensure(browser, "M2");
+  const C = await ensure(browser, "M3", { signup: false });
 
   await step("le troisième joueur s'inscrit et devient ami avec le premier (pour le spectacle)", async () => {
     const r = await uiSignup(C.page, C.pseudo);
@@ -28,7 +28,26 @@ async function s5_online(browser) {
     return true;
   });
 
+  await step("les deux joueurs sont vérifiés (KYC) pour jouer avec une mise", async () => {
+    for (const P of [A, B]) {
+      let s = await stateOf(P.page);
+      if (!s.kyc) {
+        const r = await verifyKycViaApi(P.page, browser);
+        if (!r || r.status !== "verified") return "KYC impossible pour " + P.pseudo;
+        await P.page.reload({ waitUntil: "domcontentloaded" });
+        await sleep(1800);
+        s = await stateOf(P.page);
+      }
+      if (!s.kyc) return "KYC non relu par l'application pour " + P.pseudo;
+      if (s.balance < 500) return `solde insuffisant pour ${P.pseudo} : ${s.balance} Ar`;
+    }
+    return true;
+  });
+
+  let soldesAvant = { A: null, B: null };
   await step("les deux joueurs lancent la recherche d'adversaire classée", async () => {
+    soldesAvant.A = (await stateOf(A.page)).balance;
+    soldesAvant.B = (await stateOf(B.page)).balance;
     for (const P of [A, B]) {
       const r = await wizard(P.page, { mode: "online", fmt: "blitz" });
       if (r !== true) return `assistant indisponible pour ${P.pseudo} : ${r}`;
@@ -57,6 +76,17 @@ async function s5_online(browser) {
     const okA = await waitVisible(A.page, "#choose-pile", 25000);
     const okB = await waitVisible(B.page, "#choose-pile", 25000);
     if (!okA || !okB) return `modale de tirage au sort absente (joueur 1 : ${okA}, joueur 2 : ${okB})`;
+    return true;
+  });
+
+  await step("la mise de matchmaking (500 Ar) est débitée chez les deux joueurs", async () => {
+    const attenduA = soldesAvant.A - 500, attenduB = soldesAvant.B - 500;
+    const okA = await until(A.page, (w) => window.App.state().balance === w, attenduA, 10000);
+    const okB = await until(B.page, (w) => window.App.state().balance === w, attenduB, 10000);
+    if (!okA || !okB) {
+      const a = await stateOf(A.page), b = await stateOf(B.page);
+      return `soldes ${a.balance}/${b.balance} au lieu de ${attenduA}/${attenduB}`;
+    }
     return true;
   });
 

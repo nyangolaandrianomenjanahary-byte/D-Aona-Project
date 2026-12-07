@@ -133,6 +133,38 @@ copie.board[0] = 0;
 ok("clone independant", start.board[0] === 2 && copie.board[0] === 0);
 eq("cle stable", E.key(start), E.key(E.createState()));
 
+/* ---------- 4 bis. Prise en chaine (regle commune avec le Tsivy) ---------- */
+section("Prise en chaine");
+/* Un pion clair en (2,0) saute en (2,1) et prend les deux sombres alignes
+   (2,2) et (2,3). De sa nouvelle case, une autre prise l'attend vers le haut
+   — (1,1) vide, sombre en (0,1) : la chaine doit s'ouvrir, la main NE PAS
+   passer, et seuls les coups de CE pion rester rester legaux. */
+b = vide.slice();
+b[10] = 1; b[12] = 2; b[13] = 2; b[0 * 5 + 1] = 2; b[24] = 2;
+const chain1 = E.applyMove(E.createState({ board: b, turn: 1 }), { from: 10, to: 11 });
+ok("la premiere prise ouvre la chaine", chain1.ok && chain1.chain === true, chain1.ok && chain1.chain);
+eq("la main reste au meme camp", chain1.state.turn, 1);
+ok("la chaine porte le pion actif", !!chain1.state.chain && chain1.state.chain.from === 11,
+  JSON.stringify(chain1.state.chain));
+const suite = E.legalMoves(chain1.state);
+ok("seuls les coups du pion en chaine sont legaux",
+  suite.length > 0 && suite.every((m) => m.from === 11), JSON.stringify(suite.map((m) => [m.from, m.to])));
+ok("un autre coup est refuse pendant la chaine", !E.isLegal(chain1.state, { from: 11, to: 16 }));
+
+const chain2 = E.applyMove(chain1.state, suite[0]);
+ok("la seconde prise est acceptee", chain2.ok === true);
+eq("plus de continuation : la chaine se ferme", chain2.state.chain, null);
+eq("le trait passe a l adversaire", chain2.state.turn, 2);
+eq("aucun demi-coup de pietinement pendant les prises", chain2.state.silent, 0);
+eq("deux sombres pris sur la premiere case", E.countPieces(chain1.state.board, 2), 2);
+eq("un sombre de plus apres la chaine", E.countPieces(chain2.state.board, 2), 1);
+
+/* « Terminer la prise » : la chaine n'est jamais obligatoire. */
+const fin = E.endChain(chain1.state);
+ok("endChain clot la chaine", fin.ok === true && fin.state.chain === null);
+eq("endChain rend la main a l adversaire", fin.state.turn, 2);
+ok("endChain sans chaine est refuse", E.endChain(E.createState()).ok === false);
+
 /* ---------- 5. Fins de partie ---------- */
 section("Fins de partie");
 b = vide.slice(); b[12] = 1;

@@ -8,6 +8,7 @@ const path = require("node:path");
 const { query, one, all, ensureSchema, getDbUrl } = require("./_lib/db");
 const { realtimeConfig, emitUser, emitBroadcast, pruneOldEvents } = require("./_lib/realtime");
 const Auth = require("./_lib/auth");
+const OAuth = require("./_lib/oauth");
 const {
   Settings, Badges, PionStyle, Skins, User, Wallet, Finance, Kyc,
   GameRecord, Chat, Friend, FriendRequest, Notification, Tournament, TournamentMatch,
@@ -316,6 +317,37 @@ module.exports = async function handler(req, res) {
       return respond(res, { ok: true });
     }
 
+    /* ---------- Connexion sociale (Google / Facebook via Supabase Auth) ----------
+       Le navigateur envoie le `code` reçu de Supabase et son `code_verifier`
+       PKCE ; le serveur fait l'échange, lit l'identité vérifiée et rend une
+       session maison. Le jeton Supabase ne sort jamais du serveur. */
+    if (method === "GET" && pathname === "/api/auth/providers") {
+      return respond(res, OAuth.providers());
+    }
+
+    if (method === "POST" && pathname === "/api/auth/oauth") {
+      if (isRateLimited()) return;
+      const payload = await readBody(req, 4096);
+      if (payload.__tooLarge) return respond(res, { error: "Requête trop volumineuse" }, 413);
+      const r = await OAuth.login({
+        code: payload.code,
+        codeVerifier: payload.codeVerifier || payload.code_verifier,
+        provider: payload.provider || null,
+        userAgent: req.headers["user-agent"],
+        ip,
+      });
+      if (!r.ok) {
+        return respond(res, { error: r.error, code: r.code, detail: r.detail || null }, r.status || 400);
+      }
+      return respond(res, {
+        token: r.token,
+        expiresAt: r.expiresAt,
+        user: await selfPayload(r.user),
+        provider: r.provider,
+        newUser: !!r.newUser,
+      });
+    }
+
     if (method === "GET" && pathname === "/api/ads/active") {
       const position = rawUrl.searchParams.get("position") === "profil" ? "profil" : "accueil";
       return respond(res, { pubs: await adsActive(position) });
@@ -616,12 +648,42 @@ module.exports = async function handler(req, res) {
 
     if (method === "POST" && pathname === "/api/deposit") {
       const payload = await readBody(req);
-      await Wallet.grantWelcome(user.id);
-      const depAmount = parseInt(payload.amount, 10);
-      if (Number.isFinite(depAmount) && depAmount < 0) return respond(res, { error: "Montant invalide" }, 400);
-      await Wallet.credit(user.id, (Number.isFinite(depAmount) && depAmount !== 0) ? depAmount : 5000, `Dépôt ${String(payload.operator || "MVola").slice(0, 40)}`);
+      /* MÊME CORRECTION QU'EN MODE HÔTE (audit 2026-12-05) : cette route
+         créditait `parseInt(payload.amount)` sans preuve de paiement, sans
+         borne et sans idempotence — un dépôt auto-déclaré devenait de
+         l'argent réel, convertible en retrait. Le dépôt est désormais une
+         DEMANDE : rien n'entre au grand livre tant qu'un administrateur n'a
+         pas constaté l'encaissement (table `deposit_requests`, migration
+         0005). Il n'y a pas d'écran d'instruction dans ce mode de
+         déploiement : les demandes se traitent depuis le mode hôte ou en SQL.
+         Le bonus de bienvenue n'est plus accordé à la demande non plus : il
+         suivrait le premier dépôt VALIDÉ. */
+      const raw = payload == null ? "" : String(payload.amount == null ? "" : payload.amount).trim();
+      if (!/^\d+$/.test(raw)) {
+        return respond(res, { error: "Montant invalide : entier entre 500 et 500 000 Ar", code: "MONTANT_INVALIDE" }, 400);
+      }
+      const depAmount = parseInt(raw, 10);
+      if (!Number.isSafeInteger(depAmount) || depAmount < 500 || depAmount > 500000) {
+        return respond(res, { error: "Montant invalide : entier entre 500 et 500 000 Ar", code: "MONTANT_INVALIDE" }, 400);
+      }
+      const opRaw = String((payload && (payload.operator || payload.method)) || "MVola").trim().slice(0, 40);
+      const idem = payload && payload.idempotencyKey ? String(payload.idempotencyKey).slice(0, 80) : null;
+      const pendingRows = await one(
+        "SELECT COUNT(*)::int AS c FROM deposit_requests WHERE user_id = $1 AND status = 'pending'", [user.id]
+      );
+      if (pendingRows && pendingRows.c >= 3) {
+        return respond(res, { error: "Trop de demandes de dépôt en attente — attendez leur validation", code: "DEMANDES_EN_ATTENTE" }, 429);
+      }
+      const inserted = await one(
+        `INSERT INTO deposit_requests (user_id, amount, method, idempotency_key)
+         VALUES ($1, $2, $3, $4) RETURNING id, amount, method, status`, [user.id, depAmount, opRaw, idem]
+      );
       const bal = await Wallet.getBalance(user.id);
-      return respond(res, { ok: true, balance: bal.balance, bonusLock: bal.bonus_lock });
+      return respond(res, {
+        ok: true, pending: true,
+        request: inserted ? { id: inserted.id, amount: inserted.amount, method: inserted.method, status: inserted.status } : null,
+        balance: bal.balance, bonusLock: bal.bonus_lock,
+      });
     }
 
     if (method === "POST" && pathname === "/api/withdraw") {

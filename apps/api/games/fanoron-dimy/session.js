@@ -2,15 +2,18 @@
    ---------------------------------------------------------
    Meme CONTRAT que la session du Tsivy (games/fanoron-tsivy/session.js), donc
    interchangeable dans le socle : getState / getLegalMoves / applyMove /
-   resign / tickClock / finish / piecesLeft.
+   endChain / resign / tickClock / finish / piecesLeft.
 
-   Aucune regle ici : tout vient de ./engine.js (le fichier du dossier de jeu de
-   l interface, une seule copie). Cette variante demarre directement en jeu et
-   ne connait pas la prise en chaine : un coup = un demi-coup.
+   Aucune regle ici : tout vient de ./engine.js (le moteur COMMUN configure
+   pour 5 x 5, une seule copie). Ce plateau demarre directement en jeu (pas de
+   tirage au sort) ; en revanche il connait la PRISE EN CHAINE, comme le
+   Tsivy — un coup qui prend laisse la main au meme camp tant que le pion peut
+   continuer, et `end_chain` clot la chaine.
    ========================================================= */
 "use strict";
 
 const E = require("./engine");
+const prep = require("../prep");
 /* Un seul bareme Elo pour tous les plateaux : celui du socle (moteur Tsivy). */
 const { computeEloDelta } = require("../fanoron-tsivy/engine");
 
@@ -29,10 +32,20 @@ class GameSession {
     this.phase = "play";
     this.state = E.createState();
     this.turn = this.state.turn;
+    /* Prise en chaine en cours (regle commune avec le Tsivy) : le pion qui
+       vient de prendre continue, la main ne passe pas. */
+    this.chain = null;
     this.over = false;
     this.moves = [];
     this.clock = { 1: format.time, 2: format.time };
+    /* Pas de tirage sur ce plateau : la préparation démarre avec la session,
+       et les DEUX clients reçoivent le même `prepUntil` dans `game_start`. */
+    this.prepUntil = prep.begin();
   }
+
+  /* Fenêtre de préparation PARTAGÉE par les trois plateaux (games/prep.js). */
+  isPreparing() { return prep.isPreparing(this); }
+  prepRemaining() { return prep.remaining(this); }
 
   getLegalMoves() {
     return E.legalMoves(this.state);
@@ -40,6 +53,7 @@ class GameSession {
 
   applyMove(move) {
     if (this.over) return { ok: false, error: "Partie terminée" };
+    if (this.isPreparing()) return { ok: false, error: "Préparation en cours", state: this.getState() };
     const res = E.applyMove(this.state, move);
     if (!res.ok) return { ok: false, error: res.error || "Coup invalide" };
     /* Le moteur rend le coup REELLEMENT joue (sens approche/retrait tranche) :
@@ -48,6 +62,7 @@ class GameSession {
     this.moves.push({ from: m.from, to: m.to, dir: [m.dir[0], m.dir[1]], kind: m.kind, cap: m.cap.slice() });
     this.state = res.state;
     this.turn = this.state.turn;
+    this.chain = this.state.chain || null;
     if (this.state.over) {
       this.over = true;
       return {
@@ -55,6 +70,22 @@ class GameSession {
         winner: this.state.winner || 0, reason: this.state.reason,
         state: this.getState(),
       };
+    }
+    /* `chain` vrai : le meme camp continue (voir `end_chain` pour arreter). */
+    return { ok: true, gameOver: false, chain: !!this.chain, state: this.getState() };
+  }
+
+  /* Fin de la prise en chaine : la main passe a l adversaire. */
+  endChain() {
+    if (this.over) return { ok: false, error: "Partie terminée" };
+    const res = E.endChain(this.state);
+    if (!res.ok) return { ok: false, error: res.error || "Pas de chaîne active" };
+    this.state = res.state;
+    this.turn = this.state.turn;
+    this.chain = null;
+    if (res.gameOver) {
+      this.over = true;
+      return { ok: true, gameOver: true, winner: res.winner | 0, reason: res.reason, state: this.getState() };
     }
     return { ok: true, gameOver: false, state: this.getState() };
   }
@@ -69,6 +100,7 @@ class GameSession {
 
   tickClock() {
     if (this.over) return null;
+    if (this.isPreparing()) return null;
     const p = this.turn;
     this.clock[p] = Math.max(0, this.clock[p] - 1);
     if (this.clock[p] !== 0) return null;
@@ -97,6 +129,11 @@ class GameSession {
       game: this.game,
       board: s.board.slice(),
       turn: s.turn,
+      /* Chaine en cours, publiee comme celle du Tsivy : le client repeint le
+         bandeau « Prise en chaine » et n'autorise que le pion actif. */
+      chain: this.chain
+        ? { from: this.chain.from, visited: this.chain.visited.slice(), lastDir: [this.chain.lastDir[0], this.chain.lastDir[1]] }
+        : null,
       over: !!s.over,
       winner: s.winner || 0,
       reason: s.reason || null,
@@ -105,6 +142,9 @@ class GameSession {
       mode: this.mode,
       format: this.format,
       clock: Object.assign({}, this.clock),
+      /* Fenêtre de préparation (absolue, stable). `serverNow` est ajouté par
+         le socle au moment de l'envoi, jamais ici. */
+      prepUntil: this.prepUntil || 0,
       moves: this.moves.map((m) => ({ from: m.from, to: m.to, dir: [m.dir[0], m.dir[1]], kind: m.kind, cap: m.cap.slice() })),
       player1: playerOf(this.player1),
       player2: playerOf(this.player2),

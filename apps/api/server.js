@@ -40,6 +40,12 @@ const CONFIG = require("./config");
 const PORT = CONFIG.port;
 const TICK_MS = 1000;
 
+/* Durée de vie d'un match « trouvé » mais non confirmé par les deux joueurs.
+   45 s : assez pour lire la fiche de l'adversaire et cliquer, assez court pour
+   ne pas laisser quelqu'un en attente d'un joueur parti. Passé ce délai, le
+   serveur annule et prévient LES DEUX camps (voir gameLoop). */
+const PENDING_MATCH_TTL_MS = 45000;
+
 /* ---------- State serveur (in-memory) ---------- */
 const {
   connections, userSockets, sessions, spectators,
@@ -106,6 +112,9 @@ function selfPayload(u) {
    Les entrées des joueurs inactifs sont purgées à chaque tick (gameLoop). */
 const CHAT_RATE_MAX = 20;
 const CHAT_RATE_WINDOW_MS = 10000;
+/* Bornes de mise du matchmaking — les mêmes que l'assistant de jeu. */
+const MISE_MIN = 500;
+const MISE_MAX = 100000;
 const chatRate = new Map(); // userId -> { count, since }
 function allowChatMessage(userId) {
   const nowMs = Date.now();
@@ -885,23 +894,32 @@ function handleRest(req, res, url, userId) {
       return respond(res, { ok: true, kyc_status: "pending", submitted_at: r.submitted_at, caseId: r.caseId });
     }
 
-    // POST /api/deposit
+    // POST /api/deposit — DÉPOSE une demande de dépôt (aucun crédit ici)
     if (method === "POST" && pathname === "/api/deposit") {
       const payload = await readBody(req);
-      /* Bonus de bienvenue : UNE SEULE FOIS par compte, 1 000 Ar non retirables
-         (règle PRD, montant défini dans `Wallet.grantWelcome`). Ce bloc ne sert
-         plus qu'aux comptes HÉRITÉS créés avant le changement : les comptes
-         neufs l'ont déjà reçu à l'inscription, et `bonus_used` rend l'appel
-         sans effet — il ne peut donc jamais doubler le bonus. */
-      Wallet.grantWelcome(user.id);
-      /* Montant : entier positif. Valeur absente ou zéro → 5 000 (comportement
-         historique) ; valeur NÉGATIVE refusée — un « dépôt » négatif débiterait
-         le wallet au lieu de le créditer. Libellé d'opérateur borné (40). */
-      const depAmount = parseInt(payload.amount, 10);
-      if (Number.isFinite(depAmount) && depAmount < 0) return respond(res, { error: "Montant invalide" }, 400);
-      Wallet.credit(user.id, (Number.isFinite(depAmount) && depAmount !== 0) ? depAmount : 5000, `Dépôt ${String(payload.operator || "MVola").slice(0, 40)}`);
-      const bal = Wallet.getBalance(user.id);
-      return respond(res, { ok: true, balance: bal.balance, bonusLock: bal.bonus_lock });
+      /* Le bonus de bienvenue n'est PLUS accordé ici. Il l'était « au premier
+         dépôt » ; maintenant qu'un dépôt est une DEMANDE, l'accorder à la
+         demande offrirait 1 000 Ar de mise à quiconque clique sans payer.
+         Il est donc crédité à l'APPROBATION (voir Finance.approveDeposit), et
+         reste idempotent par `bonus_used`. */
+      const r = Finance.createDeposit(user.id, payload);
+      if (!r.ok) return respond(res, { error: r.error, code: r.code }, r.status);
+      if (r.credited) {
+        const bal = Wallet.getBalance(user.id);
+        return respond(res, { ok: true, credited: true, request: r.request, balance: bal.balance, bonusLock: bal.bonus_lock });
+      }
+      const b = Finance.balanceOf(user.id);
+      return respond(res, {
+        ok: true, pending: true, request: r.request, replayed: !!r.replayed,
+        ...b,
+      });
+    }
+
+    // GET /api/deposit/my — demandes du joueur (état d'instruction)
+    if (method === "GET" && pathname === "/api/deposit/my") {
+      const all = Finance.listDeposits({ status: "all", limit: 20 })
+        .filter((d) => d.userId === user.id);
+      return respond(res, { deposits: all, min: Finance.DEPOSIT_MIN, max: Finance.DEPOSIT_MAX });
     }
 
     // POST /api/withdraw — DÉPOSE une demande de retrait (aucun débit ici)
@@ -1088,21 +1106,50 @@ function handleWsMessage(ws, msg) {
       const fmt = msg.format;
       const game = msg.game || mm.DEFAULT_GAME;
       const mode = msg.mode || "online";
+      const wager = mode === "online" ? (parseInt(msg.wager, 10) || 0) : 0;
+      /* Le matchmaking classé est un jeu PAR MISE : sans mise valide, pas de
+         file. Les contrôles sont refaits à la création du match (le solde a pu
+         changer pendant l'attente). */
+      if (mode === "online") {
+        if (wager < MISE_MIN) {
+          send(ws, { type: "matchmaking", status: "error", message: `Mise minimale de ${MISE_MIN} Ar requise — les matchs gratuits ne sont pas autorisés` });
+          send(ws, { type: "error", message: `Mise minimale de ${MISE_MIN} Ar requise — les matchs gratuits ne sont pas autorisés` });
+          return;
+        }
+        if (wager > MISE_MAX) {
+          send(ws, { type: "matchmaking", status: "error", message: `Mise maximale : ${MISE_MAX} Ar` });
+          send(ws, { type: "error", message: `Mise maximale : ${MISE_MAX} Ar` });
+          return;
+        }
+        if (!user.kyc) {
+          send(ws, { type: "matchmaking", status: "error", message: "KYC requis pour jouer avec une mise" });
+          send(ws, { type: "error", message: "KYC requis pour jouer avec une mise" });
+          return;
+        }
+        if (user.balance < wager) {
+          send(ws, { type: "matchmaking", status: "error", message: "Solde insuffisant pour cette mise" });
+          send(ws, { type: "error", message: "Solde insuffisant pour cette mise" });
+          return;
+        }
+        /* Une seule entrée en file par joueur : un changement de mise ne doit pas
+           laisser une ancienne entrée apparier le joueur à son insu. */
+        mm.removeUser(conn.userId);
+      }
       /* Le demandeur ne sort de la file qu une fois l adversaire trouve :
          tant que personne ne se presente, il reste en attente. */
-      const opponent = mode === "online" ? mm.takeOpponent(game, fmt, conn.userId) : null;
+      const opponent = mode === "online" ? mm.takeOpponent(game, fmt, conn.userId, wager) : null;
       if (opponent) {
         const key = "PM-" + crypto.randomBytes(4).toString("hex").toUpperCase();
         const p1 = User.getById(conn.userId);
         const p2 = User.getById(opponent.userId);
-        pendingMatches.set(key, { p1: conn.userId, p2: opponent.userId, p1Ready: false, p2Ready: false, format: fmt, game });
-        sendUser(conn.userId, { type: "match_found", matchKey: key, opponent: { pseudo: p2.pseudo, elo: p2.elo, id: p2.id }, format: fmt, game, playerNum: 1 });
-        sendUser(opponent.userId, { type: "match_found", matchKey: key, opponent: { pseudo: p1.pseudo, elo: p1.elo, id: p1.id }, format: fmt, game, playerNum: 2 });
+        pendingMatches.set(key, { p1: conn.userId, p2: opponent.userId, p1Ready: false, p2Ready: false, format: fmt, game, wager, createdAt: Date.now() });
+        sendUser(conn.userId, { type: "match_found", matchKey: key, opponent: { pseudo: p2.pseudo, elo: p2.elo, id: p2.id }, format: fmt, game, playerNum: 1, wager });
+        sendUser(opponent.userId, { type: "match_found", matchKey: key, opponent: { pseudo: p1.pseudo, elo: p1.elo, id: p1.id }, format: fmt, game, playerNum: 2, wager });
       } else if (mode === "ai") {
         createGameSession(conn.userId, null, "ai", fmt, 0, game);
       } else {
-        mm.enqueue(game, fmt, { userId: conn.userId, pseudo: conn.pseudo, mode });
-        send(ws, { type: "matchmaking", status: "searching" });
+        mm.enqueue(game, fmt, { userId: conn.userId, pseudo: conn.pseudo, mode, elo: user.elo, wager });
+        send(ws, { type: "matchmaking", status: "searching", wager });
       }
       break;
     }
@@ -1129,7 +1176,16 @@ function handleWsMessage(ws, msg) {
       sendUser(pm.p2, { type: "match_status", matchKey: key, p1Ready: pm.p1Ready, p2Ready: pm.p2Ready });
       if (pm.p1Ready && pm.p2Ready) {
         pendingMatches.delete(key);
-        createGameSession(pm.p1, pm.p2, "online", pm.format, 0, pm.game);
+        const started = startOnlineMatch(pm.p1, pm.p2, pm.format, pm.game, pm.wager);
+        if (!started.ok) {
+          /* Les deux joueurs doivent sortir de l'attente avec une raison claire.
+             Aucun débit n'a été conservé : le helper a remboursé tout débit
+             partiel avant de répondre. */
+          sendUser(pm.p1, { type: "match_cancelled", matchKey: key });
+          sendUser(pm.p2, { type: "match_cancelled", matchKey: key });
+          sendUser(pm.p1, { type: "error", message: started.error });
+          sendUser(pm.p2, { type: "error", message: started.error });
+        }
       }
       break;
     }
@@ -1212,7 +1268,7 @@ function handleWsMessage(ws, msg) {
       }
       if (!spectators.has(session.sessionId)) spectators.set(session.sessionId, new Set());
       spectators.get(session.sessionId).add(conn.userId);
-      send(ws, { type: "spectate_state", sessionId: session.sessionId, game: session.game, state: session.getState() });
+      send(ws, { type: "spectate_state", sessionId: session.sessionId, game: session.game, state: publicState(session) });
       break;
     }
     case "unspectate": {
@@ -1315,10 +1371,18 @@ function handleWsMessage(ws, msg) {
 }
 
 /* ---------- Game helpers ---------- */
+/* État PUBLIÉ : `getState()` reste pur et stable (les tests de reprise le
+   comparent à l'identique), et l'horodatage du serveur est ajouté au moment de
+   l'envoi. Le client calcule ainsi le reliquat de préparation sans dépendre de
+   son horloge locale. */
+function publicState(session) {
+  return Object.assign({}, session.getState(), { serverNow: Date.now() });
+}
+
 function dispatchGameState(session) {
   const p1ws = userSockets.get(session.player1.id);
   const p2ws = session.player2 && session.player2.id !== 0 ? userSockets.get(session.player2.id) : null;
-  const st = session.getState();
+  const st = publicState(session);
   /* `game` et `playerNum` voyagent avec l etat : le client sait QUEL plateau
      peindre et QUEL camp il tient, sans dependre de ce qu il croyait lancer
      (reprise apres rechargement, defi recu, matchmaking). Deux champs, une
@@ -1430,6 +1494,40 @@ function rehydrateSessions() {
   } catch (e) { console.error("reprise : balayage des parties fantômes impossible", e); }
 }
 
+/* Création d'un match classé AVEC mise : les deux joueurs sont débités au
+   moment où le match existe réellement, jamais pendant l'attente. Toute
+   défaillance (KYC, solde, création de session) laisse les portefeuilles
+   intacts : un débit déjà passé est remboursé. */
+function startOnlineMatch(p1Id, p2Id, format, game, wager) {
+  const amount = parseInt(wager, 10) || 0;
+  if (amount < MISE_MIN) return { ok: false, error: `Mise minimale de ${MISE_MIN} Ar requise` };
+  if (amount > MISE_MAX) return { ok: false, error: `Mise maximale : ${MISE_MAX} Ar` };
+  const p1 = User.getById(p1Id);
+  const p2 = User.getById(p2Id);
+  if (!p1 || !p2 || !p1.id || !p2.id) return { ok: false, error: "Joueur introuvable" };
+  if (!p1.kyc || !p2.kyc) return { ok: false, error: "KYC requis pour jouer avec une mise" };
+  if (p1.balance < amount) return { ok: false, error: `Solde insuffisant pour ${p1.pseudo}` };
+  if (p2.balance < amount) return { ok: false, error: `Solde insuffisant pour ${p2.pseudo}` };
+  /* Les contrôles sont faits : les deux débits ne peuvent plus manquer de fonds
+     dans ce processus synchrone. */
+  Wallet.spend(p1.id, amount, `Mise matchmaking vs ${p2.pseudo}`);
+  Wallet.spend(p2.id, amount, `Mise matchmaking vs ${p1.pseudo}`);
+  sendUser(p1.id, walletPayload(p1.id));
+  sendUser(p2.id, walletPayload(p2.id));
+  try {
+    const sessionId = createGameSession(p1.id, p2.id, "online", format, amount, game);
+    return { ok: true, sessionId };
+  } catch (e) {
+    /* La session n'a pas pu être créée : la mise ne doit pas rester au serveur. */
+    Wallet.credit(p1.id, amount, "Remboursement matchmaking");
+    Wallet.credit(p2.id, amount, "Remboursement matchmaking");
+    sendUser(p1.id, walletPayload(p1.id));
+    sendUser(p2.id, walletPayload(p2.id));
+    console.error("matchmaking: création de session", e);
+    return { ok: false, error: "Création du match impossible — mise remboursée" };
+  }
+}
+
 function createGameSession(p1Id, p2Id, mode, formatId, wager, gameId) {
   const sessionId = "GS-" + crypto.randomBytes(4).toString("hex").toUpperCase();
   const format = DATA.FORMATS.find((f) => f.id === formatId) || DATA.FORMATS[0];
@@ -1465,15 +1563,18 @@ function createGameSession(p1Id, p2Id, mode, formatId, wager, gameId) {
      un redemarrage comme les autres. */
   persistSession(gs);
 
+  /* Le MÊME état horodaté part vers les deux joueurs : le reliquat de
+     préparation est donc calculé sur la même référence temporelle. */
+  const startState = publicState(gs);
   if (mode === "ai") {
     sendUser(p1Obj.id, { type: "game_start", sessionId, playerNum: 1, game,
-      state: gs.getState(), opponent: p2, mode, format, wager });
+      state: startState, opponent: p2, mode, format, wager });
     setTimeout(() => scheduleAiMove(sessionId), 1000);
   } else {
     sendUser(p1Obj.id, { type: "game_start", sessionId, playerNum: 1, game,
-      state: gs.getState(), opponent: p2, mode, format, wager });
+      state: startState, opponent: p2, mode, format, wager });
     sendUser(p2.id, { type: "game_start", sessionId, playerNum: 2, game,
-      state: gs.getState(), opponent: p1Obj, mode, format, wager });
+      state: startState, opponent: p1Obj, mode, format, wager });
   }
   broadcast({ type: "live_update" });
   return sessionId;
@@ -1482,13 +1583,25 @@ function createGameSession(p1Id, p2Id, mode, formatId, wager, gameId) {
 function scheduleAiMove(sessionId) {
   const session = sessions.get(sessionId);
   if (!session || session.over || session.turn !== 2) return;
-  const timer = setTimeout(() => aiMove(sessionId), 800 + Math.random() * 1200);
+  /* Un seul minuteur par session : la préparation a déjà pu en programmer un
+     (ouverture de session), et deux tirs simultanés feraient jouer l'IA deux
+     fois de suite. */
+  const prev = aiTimers.get(sessionId);
+  if (prev) { clearTimeout(prev); aiTimers.delete(sessionId); }
+  /* Le premier coup de l'IA est bloqué pendant la préparation : il est
+     programmé APRÈS elle, jamais pendant. */
+  const wait = typeof session.prepRemaining === "function" ? session.prepRemaining() : 0;
+  const timer = setTimeout(() => aiMove(sessionId), wait + 800 + Math.random() * 1200);
   aiTimers.set(sessionId, timer);
 }
 
 function aiMove(sessionId) {
   const session = sessions.get(sessionId);
   if (!session || session.over || session.turn !== 2) return;
+  if (typeof session.prepRemaining === "function" && session.prepRemaining() > 0) {
+    scheduleAiMove(sessionId);
+    return;
+  }
   aiTimers.delete(sessionId);
   const moves = session.getLegalMoves();
   if (!moves.length) { handleGameEnd(session, 1, "blocage"); return; }
@@ -1504,7 +1617,7 @@ function aiMove(sessionId) {
   const result = session.applyMove(chosen);
   persistSession(session);
   const p1ws = userSockets.get(session.player1.id);
-  if (p1ws) send(p1ws, { type: result.gameOver ? "game_end" : "game_state", sessionId, state: result.state });
+  if (p1ws) send(p1ws, { type: result.gameOver ? "game_end" : "game_state", sessionId, state: publicState(session) });
   if (result.gameOver) handleGameEnd(session, result.winner, result.reason);
   else if (session.turn === 2 && session.mode === "ai") scheduleAiMove(sessionId);
 }
@@ -1571,20 +1684,22 @@ function handleGameEnd(session, winner, reason) {
   const elo1After = elo1Before === null ? null : elo1Before + d1;
   const elo2After = elo2Before === null ? null : elo2Before + d2;
 
-  // Wager payout (defi mode)
+  // Wager payout (défi et matchmaking classé avec mise)
   let gain = 0;
-  if (session.mode === "defi" && session.wager > 0) {
+  const wagered = session.wager > 0 && (session.mode === "defi" || session.mode === "online");
+  if (wagered) {
+    const label = session.mode === "defi" ? "Défi" : "Matchmaking";
     if (draw) {
-      /* Nulle sur un defi avec mise : la mise engagee par CHAQUE camp revient
+      /* Nulle sur une partie avec mise : la mise engagée par CHAQUE camp revient
          a son proprietaire — l argent ne reste pas au serveur. */
-      Wallet.credit(session.player1.id, session.wager, "Défi nul - mise rendue");
-      if (isRealGame) Wallet.credit(session.player2.id, session.wager, "Défi nul - mise rendue");
+      Wallet.credit(session.player1.id, session.wager, `${label} nul - mise rendue`);
+      if (isRealGame) Wallet.credit(session.player2.id, session.wager, `${label} nul - mise rendue`);
     } else if (winner === 1) {
       gain = Math.round(session.wager * 2 * 0.9);
-      Wallet.credit(session.player1.id, gain, `Gain défi vs ${session.player2.pseudo}`);
+      Wallet.credit(session.player1.id, gain, `Gain ${label} vs ${session.player2.pseudo}`);
     } else if (isRealGame && winner === 2) {
       gain = Math.round(session.wager * 2 * 0.9);
-      Wallet.credit(session.player2.id, gain, `Gain défi vs ${session.player1.pseudo}`);
+      Wallet.credit(session.player2.id, gain, `Gain ${label} vs ${session.player1.pseudo}`);
     }
   }
 
@@ -1856,6 +1971,9 @@ function processTournamentMatches() {
 function gameLoop() {
   for (const [id, session] of sessions) {
     if (session.over) continue;
+    /* Préparation : l'horloge est gelée et rien ne doit être diffusé à cause
+       des compteurs `% 20` / `% 5`. Les clients ont déjà `prepUntil`. */
+    if (typeof session.isPreparing === "function" && session.isPreparing()) continue;
     // Si le joueur dont c'est le tour est hors-ligne (déconnexion), on marque une
     // pause (horloge figée) pour laisser le délai de grâce agir — pas de perte par temps.
     const activeId = session.turn === 1 ? session.player1.id : (session.player2 ? session.player2.id : 0);
@@ -1886,11 +2004,35 @@ function gameLoop() {
       sendUser(c.from_id, walletPayload(c.from_id));
     }
   }
-  // Auto-appariement : une file par couple jeu/format.
+  // Auto-appariement : une file par couple jeu/format/mise.
   for (const { key, pair } of mm.drainPairs()) {
-    /* Le JEU vient de la cle de file (`<jeu>/<format>`) : sans lui, deux
-       joueurs en file pour Dimy recevaient une session Tsivy. */
-    createGameSession(pair[0].userId, pair[1].userId, "online", mm.formatOf(key), 0, mm.gameOf(key));
+    /* Le JEU et la MISE viennent de la cle de file : sans eux, deux joueurs en
+       file pour Dimy recevaient une session Tsivy, ou une mise differente. */
+    const started = startOnlineMatch(pair[0].userId, pair[1].userId,
+      mm.formatOf(key), mm.gameOf(key), Number(pair[0].wager) || 0);
+    if (!started.ok) {
+      /* Aucun débit n'est conservé : les deux joueurs sortent de l'attente avec
+         une raison, et peuvent relancer une recherche. */
+      for (const p of pair) {
+        sendUser(p.userId, { type: "match_cancelled", matchKey: null });
+        sendUser(p.userId, { type: "error", message: started.error });
+      }
+    }
+  }
+  /* Expiration des matchs « trouvés » mais pas encore acceptés par les DEUX.
+     Sans cette purge, un adversaire qui fermait son onglet laissait l'autre
+     dans une modale VERROUILLÉE sans aucune issue (ni bouton, ni Échap, ni clic
+     extérieur) : la seule sortie était de recharger la page. Rien ne débitait
+     encore, l'annulation est donc toujours sûre. */
+  { const nowMs = Date.now();
+    for (const [key, pm] of pendingMatches) {
+      if (nowMs - (pm.createdAt || nowMs) < PENDING_MATCH_TTL_MS) continue;
+      pendingMatches.delete(key);
+      for (const uid of [pm.p1, pm.p2]) {
+        sendUser(uid, { type: "match_cancelled", matchKey: key });
+        sendUser(uid, { type: "error", message: "Match annulé : l'adversaire n'a pas confirmé à temps." });
+      }
+    }
   }
 }
 
@@ -1909,6 +2051,15 @@ function handleDisconnect(ws) {
     return;
   }
   mm.removeUser(conn.userId);
+  /* Un joueur qui disparaît pendant l'écran « En attente de l'adversaire… »
+     doit libérer l'autre camp immédiatement : sans cela, l'adversaire restait
+     dans une modale verrouillée jusqu'à l'expiration (45 s) — et avant cette
+     version, pour toujours. */
+  for (const [pmKey, pm] of pendingMatches) {
+    if (pm.p1 !== conn.userId && pm.p2 !== conn.userId) continue;
+    pendingMatches.delete(pmKey);
+    sendUser(pm.p1 === conn.userId ? pm.p2 : pm.p1, { type: "match_cancelled", matchKey: pmKey });
+  }
   // Déconnexion ≠ abandon immédiat : laisser un délai de grâce pour la reconnexion.
   /* UN délai par PARTIE EN COURS, pas un par joueur. Un joueur peut avoir deux
      sessions vivantes (une partie laissée ouverte, puis une nouvelle) : l'ancienne
@@ -1959,6 +2110,28 @@ function start() {
   Admin.init();
   CONFIG.check();
 
+  /* ---------- Filet de dernier recours ----------
+     Jusqu'ici, la moindre exception non rattrapée (une URL mal encodée, un
+     `JSON.parse` sur une trame bricolée) tuait le processus : tous les joueurs
+     perdaient leur partie, et n'importe qui pouvait provoquer l'arrêt à
+     distance. Une erreur isolée ne doit pas coûter les parties en cours — le
+     serveur héberge leur état en MÉMOIRE, il n'y a pas de reprise possible.
+     En revanche une boucle d'erreurs (état corrompu) doit redémarrer : on
+     sort donc volontairement après 5 erreurs en 60 s. */
+  let _fatalHits = [];
+  function _fatal(kind, err) {
+    const now = Date.now();
+    _fatalHits = _fatalHits.filter((t) => now - t < 60000);
+    _fatalHits.push(now);
+    console.error(`[fatal:${kind}] ${(err && err.stack) || err}`);
+    if (_fatalHits.length >= 5) {
+      console.error("[fatal] 5 erreurs non rattrapées en 60 s — redémarrage");
+      process.exit(1);
+    }
+  }
+  process.on("uncaughtException", (err) => _fatal("uncaughtException", err));
+  process.on("unhandledRejection", (err) => _fatal("unhandledRejection", err));
+
   const server = http.createServer((req, res) => {
     res.setHeader("Access-Control-Allow-Origin", "*");
     res.setHeader("Access-Control-Allow-Methods", "GET,POST,DELETE,OPTIONS");
@@ -2005,9 +2178,24 @@ function start() {
       return;
     }
     if (url.pathname.startsWith("/api/")) {
-      handleRest(req, res, url, authMiddleware(req));
+      /* Filet de sécurité : `handleRest` est asynchrone. Sans ce `.catch`, une
+         exception rejetée hors d'un `try` interne remonte en
+         `unhandledRejection` et — selon la version de Node — arrête le
+         processus. Une requête ne doit jamais pouvoir couper les parties en
+         cours. Si les en-têtes sont déjà partis, on ne peut que journaliser. */
+      Promise.resolve(handleRest(req, res, url, authMiddleware(req)))
+        .catch((err) => {
+          console.error("[api] erreur non rattrapée:", (err && err.stack) || err);
+          if (!res.headersSent) respond(res, { error: "Erreur interne", code: "INTERNAL" }, 500);
+          else try { res.end(); } catch (e) {}
+        });
     } else {
-      serveStatic(req, res);
+      try {
+        serveStatic(req, res);
+      } catch (err) {
+        console.error("[statique] erreur non rattrapée:", (err && err.stack) || err);
+        if (!res.headersSent) { res.writeHead(500); res.end("Erreur"); }
+      }
     }
   });
 

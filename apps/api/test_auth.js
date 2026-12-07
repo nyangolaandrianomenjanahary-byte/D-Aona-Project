@@ -9,17 +9,48 @@
      - l'ajout seul du journal d'audit ;
      - l'authentification WebSocket.
 
-   Le serveur de test écoute sur le port 8099 et utilise LA MÊME base que
-   le serveur réel. Les seuls comptes touchés sont ceux créés ici, sous le
-   préfixe ZzT… ; ils sont supprimés à la fin. Aucun compte existant n'est
-   modifié ni supprimé.
+   ISOLATION (corrigée le 2026-12-05) : cette suite écrivait dans la base
+   RÉELLE — elle importait `./db` sans copie et lançait `server.js` sans
+   `D_AONA_DB_PATH`. Elle supprimait bien ses comptes `ZzT…` à la fin, mais
+   PAS leurs écritures au grand livre : chaque `npm test` laissait donc des
+   transactions orphelines (l'audit en a mesuré 117, 297 000 Ar, pour des
+   comptes disparus). Elle travaille désormais sur une COPIE jetable
+   (VACUUM INTO), comme test_scenarios.js, et n'effleure plus les données
+   réelles.
 
    Usage :  node test_auth.js
    ========================================================= */
 "use strict";
 
 const { spawn } = require("node:child_process");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { DatabaseSync } = require("node:sqlite");
 const WebSocket = require("ws");
+
+/* ---------- Copie jetable de la base, AVANT tout require de ./db ----------
+   L'ordre compte : `db.js` ouvre la connexion à l'import et applique les
+   migrations. Choisir le chemin après coup reviendrait à travailler sur la
+   base réelle. */
+const REAL_DB = path.join(__dirname, "d-aona.db");
+const TMP_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "daona-auth-"));
+const TEST_DB = path.join(TMP_DIR, "d-aona.db");
+if (fs.existsSync(REAL_DB)) {
+  const src = new DatabaseSync(REAL_DB, { readOnly: true });
+  src.exec(`VACUUM INTO '${TEST_DB.replace(/\\/g, "/").replace(/'/g, "''")}'`);
+  src.close();
+} else {
+  const { spawnSync } = require("node:child_process");
+  const boot = spawnSync(process.execPath, ["-e", "require('./db')"], {
+    cwd: __dirname,
+    env: { ...process.env, D_AONA_DB_PATH: TEST_DB },
+    encoding: "utf8",
+  });
+  if (boot.status !== 0) throw new Error("base de test impossible : " + (boot.stderr || "").slice(0, 300));
+}
+process.env.D_AONA_DB_PATH = TEST_DB;
+
 const { db } = require("./db");
 
 const PORT = 8099;
@@ -51,7 +82,7 @@ async function api(path, { method = "GET", body = null, token = null } = {}) {
 function startServer(env = {}) {
   return spawn(process.execPath, ["server.js"], {
     cwd: __dirname,
-    env: { ...process.env, D_AONA_PORT: String(PORT), ...env },
+    env: { ...process.env, D_AONA_PORT: String(PORT), D_AONA_DB_PATH: TEST_DB, ...env },
     stdio: "ignore",
   });
 }
@@ -275,7 +306,7 @@ async function phaseLimiteDebit() {
   const path = require("node:path");
   try {
     console.log("=== D-aona — tests d'authentification ===");
-    console.log("Base : " + path.join(__dirname, "d-aona.db"));
+    console.log("Base : copie jetable de d-aona.db (" + TEST_DB + ")");
     console.log("Port : " + PORT + " (instances jetables, le serveur reel n'est pas touche)");
 
     child = startServer({ D_AONA_AUTH_RATE_MAX: "200" });
@@ -296,6 +327,10 @@ async function phaseLimiteDebit() {
     await stopServer(child);
     const n = cleanup();
     console.log("\nComptes de test supprimes : " + n + " (prefixe " + PREFIX + ")");
+    /* La copie jetable disparaît avec le dossier temporaire : plus aucune
+       écriture de test ne survit à la campagne. */
+    try { db.close(); } catch (e) {}
+    try { fs.rmSync(TMP_DIR, { recursive: true, force: true }); } catch (e) {}
     console.log(failures === 0
       ? "\nRESULTAT : TOUS LES TESTS PASSENT"
       : "\nRESULTAT : " + failures + " ECHEC(S)");

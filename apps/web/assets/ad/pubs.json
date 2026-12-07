@@ -3,15 +3,22 @@
     "Bannieres du carrousel de l'Accueil. L'equipe ajoute, retire ou remplace une entree SANS toucher au code.",
     "Champs : id (identifiant libre), titre (texte lu par les lecteurs d'ecran), image (chemin depuis la racine de l'application),",
     "repli (image de secours si la premiere manque, facultatif), lien (ouvert dans un NOUVEL onglet), debut et fin (AAAA-MM-JJ, facultatifs).",
+    "avif et webp (facultatifs) : listes srcset responsives, ex. \"a-800.avif 800w, a-1200.avif 1200w\". Si elles sont absentes, seule 'image' est chargee.",
+    "largeur et hauteur (facultatifs) : dimensions intrinseques, pour eviter un saut de mise en page pendant le chargement.",
     "Une banniere dont la date de fin est depassee n'est plus affichee ; une banniere dont la date de debut est future ne l'est pas encore.",
     "Si AUCUNE banniere n'est active, le bloc disparait de l'Accueil et ne laisse aucun espace vide.",
-    "Le fichier est servi sans cache : une modification est visible au rechargement suivant, sans reprise du serveur."
+    "Le fichier est servi sans cache : une modification est visible au rechargement suivant, sans reprise du serveur.",
+    "Encodage : UTF-8 sans BOM. Un enregistrement en Windows-1252 transforme les accents en mojibake (titre illisible pour les lecteurs d'ecran)."
   ],
   "pubs": [
     {
       "id": "yas-nperf-2025",
       "titre": "Yas — élu meilleur réseau mobile de Madagascar (trophée nPerf 2025)",
       "image": "assets/ad/yas-nperf-2025.webp",
+      "avif": "assets/ad/yas-nperf-800.avif 800w, assets/ad/yas-nperf-1200.avif 1200w",
+      "webp": "assets/ad/yas-nperf-800.webp 800w, assets/ad/yas-nperf-1200.webp 1200w",
+      "largeur": 2560,
+      "hauteur": 960,
       "repli": "assets/ad/yas-nperf-2025.svg",
       "lien": "https://www.yas.mg",
       "debut": "2026-01-01",

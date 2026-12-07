@@ -966,6 +966,14 @@ async function wizard(page, { mode = "ai", fmt = "blitz", variant = "fanoron-tsi
     await w.first().click();           /* étape 2 → 3 */
     await sleep(400);
   }
+  if (mode === "online") {
+    /* Le matchmaking est un jeu PAR MISE : l'étape 2 affiche le bloc de mise et
+       attend un choix (500 Ar par défaut dans le test). */
+    const w = page.locator("#play-root [data-wager]");
+    if (!(await w.count())) return "aucune mise proposée pour le matchmaking";
+    await w.first().click();           /* étape 2 → 3 */
+    await sleep(400);
+  }
   const f = page.locator(`#play-root .pg-fmt[data-fmt="${fmt}"]`);
   if (!(await f.count())) return `aucun format « ${fmt} » à l'étape 3`;
   const cls = (await f.first().getAttribute("class")) || "";
@@ -1008,13 +1016,70 @@ async function s3_ai(browser) {
     if (!enabled) return "les deux faces sont indisponibles (tirage bloqué)";
     await A.page.click("#" + enabled);
     const closed = await modalClosed(A.page, 10000);
-    return closed ? true : "la modale de tirage ne se referme pas (résultat du tirage affiché durablement)";
+    if (!closed) return "la modale de tirage ne se referme pas (résultat du tirage affiché durablement)";
+    /* Le résultat du tirage ouvre un voile plein écran ; on le referme comme un
+       joueur, puis on attend la fin des 3 s de préparation (commune aux trois
+       plateaux et, en ligne, synchronisée par le serveur). */
+    const tossOpen = await until(A.page, () => {
+      const b = document.getElementById("coin-toss");
+      return !!b && !b.hidden;
+    }, 6000);
+    if (tossOpen) await A.page.click("#coin-toss-go").catch(() => {});
+    /* On ne consomme PAS la préparation ici : le pas suivant mesure le
+       compte à rebours et le verrou, puis attend la fin. */
+    return true;
+  });
+
+  await step("préparation : compte à rebours visible et plateau verrouillé", async () => {
+    const pill = await A.page.evaluate(() => {
+      const p = document.getElementById("prep-count");
+      const n = document.getElementById("prep-count-num");
+      return {
+        hidden: !p || p.hidden,
+        num: n ? n.textContent : null,
+        actif: !!(window.Fanorona && window.Fanorona.isPreparing && window.Fanorona.isPreparing()),
+      };
+    });
+    if (!pill.actif) return "la préparation n'est pas active après le tirage";
+    if (pill.hidden) return "le compte à rebours n'est pas affiché";
+    if (!/^[123]$/.test(String(pill.num))) return "compte à rebours illisible : « " + pill.num + " »";
+
+    /* Un clic pendant la fenêtre ne doit ni sélectionner ni animer. */
+    await A.page.evaluate(() => {
+      const g = window.Fanorona.state();
+      if (!g || g.turn !== g.playerNum) return;
+      for (let r = 0; r < 5; r++)
+        for (let c = 0; c < 9; c++)
+          if (g.grid[r][c] === g.playerNum) {
+            const el = document.querySelector(`#cells .cell[data-r="${r}"][data-c="${c}"]`);
+            if (el) { el.click(); return; }
+          }
+    });
+    await sleep(250);
+    const locked = await A.page.evaluate(() => ({
+      sel: !!document.querySelector(".piece.sel"),
+      anim: !!document.querySelector("#fanorona-board[data-anim]"),
+      actif: window.Fanorona.isPreparing(),
+    }));
+    if (!locked.actif) return "la préparation s'est terminée trop tôt pour mesurer le verrou";
+    if (locked.sel) return "un clic a sélectionné un pion pendant la préparation";
+    if (locked.anim) return "une animation a démarré pendant la préparation";
+
+    const done = await until(A.page, () => !window.Fanorona.isPreparing(), 9000);
+    return done ? true : "la préparation de 3 s ne se termine pas";
   });
 
   await step("un coup joué au clic est accepté par le plateau", async () => {
+    const tossOpen = await A.page.evaluate(() => {
+      const b = document.getElementById("coin-toss");
+      return !!b && !b.hidden;
+    });
+    if (tossOpen) await A.page.click("#coin-toss-go").catch(() => {});
     const myTurn = await until(A.page, () => {
       const g = window.Fanorona.state();
-      return !!g && !g.over && g.turn === g.playerNum;
+      const anim = document.querySelector("#fanorona-board[data-anim]");
+      return !!g && !g.over && !g.busy && g.turn === g.playerNum &&
+        !window.Fanorona.isPreparing() && !anim;
     }, 15000);
     if (!myTurn) return "le joueur n'obtient jamais la main après le tirage";
     if (await modalOpen(A.page)) {
@@ -1022,11 +1087,26 @@ async function s3_ai(browser) {
       return "une fenêtre recouvre le plateau au moment de jouer : « " + m.slice(0, 70) + " »";
     }
     const before = (await boardState(A.page)).log;
+    /* Preuve d'animation : on observe l'attribut `data-anim` posé par le
+       système partagé pendant le coup (déplacement / capture). */
+    await A.page.evaluate(() => {
+      window.__animSeen = false;
+      const host = document.getElementById("fanorona-board");
+      if (!host) return;
+      const obs = new MutationObserver(() => {
+        if (host.hasAttribute("data-anim")) window.__animSeen = true;
+      });
+      obs.observe(host, { attributes: true, attributeFilter: ["data-anim"] });
+      window.__animObs = obs;
+    });
     const mv = await playMove(A.page);
     if (!mv) return "aucun coup légal cliquable trouvé";
     if (!mv.retenu) {
       return `le clic n'a pas été retenu par le plateau (coup ${mv.from} → ${mv.to}` +
         (mv.avis ? " ; interface : " + mv.avis : "") + ")";
+    }
+    if (!(await A.page.evaluate(() => window.__animSeen === true))) {
+      return "le coup n'a pas déclenché l'animation partagée (data-anim absent)";
     }
     const after = (await boardState(A.page)).log;
     return after > before ? true : "le coup joué n'est pas inscrit au journal des coups";
@@ -1037,6 +1117,46 @@ async function s3_ai(browser) {
       document.querySelectorAll("#move-log li").length >= 2, 15000);
     if (!replied) return "aucune réponse de l'IA inscrite au journal des coups";
     return (await textOf(A.page, "#turn-banner-name")) !== null ? true : "bandeau de tour illisible";
+  });
+
+  await step("annuler le coup défait mon tour ET la réponse de l'IA, plusieurs fois", async () => {
+    const readyMine = () => until(A.page, () => {
+      const g = window.Fanorona.state();
+      const anim = document.querySelector("#fanorona-board[data-anim]");
+      return !!g && !g.over && !g.busy && g.turn === g.playerNum &&
+        !window.Fanorona.isPreparing() && !anim;
+    }, 15000);
+    const logLen = () => A.page.evaluate(() => document.querySelectorAll("#move-log li").length);
+    const undoEnabled = () => A.page.evaluate(() => {
+      const b = document.getElementById("btn-undo");
+      return !!b && !b.hidden && !b.disabled;
+    });
+
+    if (!(await readyMine())) return "la main n'est pas revenue au joueur";
+    if (!(await undoEnabled())) return "le bouton Annuler le coup n'est pas actif";
+    const before1 = await logLen();
+    await A.page.click("#btn-undo");
+    const undone1 = await until(A.page, (n) => {
+      const g = window.Fanorona.state();
+      return !!g && g.turn === g.playerNum &&
+        document.querySelectorAll("#move-log li").length < n;
+    }, before1, 10000);
+    if (!undone1) return "le journal n'a pas reculé après la première annulation";
+    if (!(await readyMine())) return "le plateau reste bloqué après l'annulation";
+
+    /* Deuxième annulation : on rejoue un tour complet, puis on annule encore. */
+    const mv = await playMove(A.page);
+    if (!mv || !mv.retenu) return "impossible de rejouer après l'annulation";
+    if (!(await until(A.page, () => document.querySelectorAll("#move-log li").length >= 2, 15000))) {
+      return "l'IA n'a pas répondu après la reprise";
+    }
+    if (!(await readyMine())) return "la main n'est pas revenue après la seconde manche";
+    if (!(await undoEnabled())) return "le bouton n'est pas réactivé pour une deuxième annulation";
+    const before2 = await logLen();
+    await A.page.click("#btn-undo");
+    const undone2 = await until(A.page, (n) =>
+      document.querySelectorAll("#move-log li").length < n, before2, 10000);
+    return undone2 ? true : "la deuxième annulation n'a pas reculé le journal";
   });
 
   await step("abandon : confirmation puis écran de résultat affiché", async () => {
@@ -1057,6 +1177,178 @@ async function s3_ai(browser) {
     const g = await boardState(A.page);
     if (g && !g.over) return "une partie est encore active alors qu'elle est terminée";
     return true;
+  });
+}
+
+/* =========================================================================
+   S3B — VARIANTES 5×5 ET 3×3 : même préparation, même animateur, même annulation
+   ========================================================================= */
+async function variantClick(page, cell) {
+  return page.evaluate((i) => {
+    const el = document.querySelector(`#fanorona-board .fp-cell[data-cell="${i}"]`)
+      || document.querySelector(`#fanorona-board .cell[data-cell="${i}"]`);
+    if (!el) return false;
+    el.click();
+    return true;
+  }, cell);
+}
+
+async function variantPlay(page, game) {
+  const mv = await page.evaluate((g) => {
+    const E = g === "fanoron-dimy" ? window.FanoronDimy : window.FanoronTelo;
+    const st = window.Fanorona.variante();
+    if (!st || st.over || st.chain || st.turn !== 1) return null;
+    const list = E.legalMoves(st);
+    return list && list.length ? list[0] : null;
+  }, game);
+  if (!mv) return null;
+  if (typeof mv.from !== "number" || mv.type === "place") {
+    if (!(await variantClick(page, mv.to))) return null;
+  } else {
+    if (!(await variantClick(page, mv.from))) return null;
+    await sleep(160);
+    if (!(await variantClick(page, mv.to))) return null;
+  }
+  return mv;
+}
+
+async function s3b_variantes(browser) {
+  const A = await ensure(browser, "V");
+
+  for (const game of ["fanoron-dimy", "fanoron-telo"]) {
+    await step(`${game} : préparation, coup animé, réponse IA et annulation`, async () => {
+      /* Repartir d'un écran Jeux vierge (les étapes de l'assistant vivent en
+         mémoire d'onglet) et d'un état de partie propre. */
+      await A.page.reload({ waitUntil: "domcontentloaded" });
+      await sleep(1600);
+      const r = await wizard(A.page, { mode: "ai", fmt: "blitz", variant: game });
+      if (r !== true) return r;
+      await A.page.click("#pg-cta");
+      await sleep(1400);
+      if (!(await visible(A.page, "#fanorona-board"))) return "le plateau de variante ne s'ouvre pas";
+
+      /* Tirage puis préparation commune. */
+      const enabled = await A.page.evaluate(() => {
+        const b = ["choose-pile", "choose-face"]
+          .map((id) => document.getElementById(id))
+          .filter((e) => e && !e.disabled && e.offsetParent !== null);
+        return b.length ? b[0].id : null;
+      });
+      if (!enabled) return "aucune face disponible au tirage";
+      await A.page.click("#" + enabled);
+      const toss = await until(A.page, () => {
+        const b = document.getElementById("coin-toss");
+        return !!b && !b.hidden;
+      }, 6000);
+      if (toss) await A.page.click("#coin-toss-go").catch(() => {});
+      if (!(await until(A.page, () => !window.Fanorona.isPreparing(), 9000)))
+        return "la préparation ne se termine pas";
+
+      /* Mon tour (l'IA a pu commencer). */
+      if (!(await until(A.page, () => {
+        const st = window.Fanorona.variante();
+        const anim = document.querySelector("#fanorona-board[data-anim]");
+        return !!st && !st.over && st.turn === 1 && !st.chain && !anim && !window.Fanorona.isPreparing();
+      }, 15000))) return "le joueur n'obtient jamais la main";
+
+      /* Preuve d'animation partagée sur la variante. */
+      await A.page.evaluate(() => {
+        window.__animSeen = false;
+        const host = document.getElementById("fanorona-board");
+        if (!host) return;
+        const obs = new MutationObserver(() => {
+          if (host.hasAttribute("data-anim")) window.__animSeen = true;
+        });
+        obs.observe(host, { attributes: true, attributeFilter: ["data-anim"] });
+        window.__animObs = obs;
+      });
+      const mv = await variantPlay(A.page, game);
+      if (!mv) return "aucun coup légal n'a pu être joué";
+      if (!(await until(A.page, () => window.__animSeen === true, 2000))) {
+        return "le coup de variante n'a pas déclenché l'animation partagée";
+      }
+      /* Une prise peut ouvrir une chaîne : un joueur la clôt (ou la continue).
+         Ici on la termine pour rendre la main à l'IA et mesurer son réponse. */
+      if (await A.page.evaluate(() => {
+        const st = window.Fanorona.variante();
+        return !!st && st.turn === 1 && !!st.chain;
+      })) {
+        await A.page.click("#btn-chain-end").catch(() => {});
+        await sleep(900);
+      }
+      if (!(await until(A.page, () => document.querySelectorAll("#move-log li").length >= 2, 15000)))
+        return "l'IA n'a pas répondu";
+      if (!(await until(A.page, () => {
+        const st = window.Fanorona.variante();
+        const anim = document.querySelector("#fanorona-board[data-anim]");
+        return !!st && st.turn === 1 && !st.chain && !anim;
+      }, 15000))) return "la main n'est pas revenue après la réponse de l'IA";
+
+      const btn = await A.page.evaluate(() => {
+        const b = document.getElementById("btn-undo");
+        return !!b && !b.hidden && !b.disabled;
+      });
+      if (!btn) return "le bouton Annuler le coup n'est pas actif en variante";
+      const before = await A.page.evaluate(() => document.querySelectorAll("#move-log li").length);
+      await A.page.click("#btn-undo");
+      const undone = await until(A.page, (n) => {
+        const st = window.Fanorona.variante();
+        return !!st && st.turn === 1 && document.querySelectorAll("#move-log li").length < n;
+      }, before, 10000);
+      if (!undone) return "l'annulation n'a pas reculé le journal";
+
+      /* ABANDON : c'est le cas signalé (Fanoron 5 / 3). Le bandeau « Reprendre »
+         ne doit PAS rester, et la copie locale doit être effacée. */
+      await A.page.click("#btn-resign");
+      await sleep(600);
+      if (!(await visible(A.page, "#resign-ok"))) return "confirmation d'abandon absente";
+      await A.page.click("#resign-ok");
+      await sleep(1500);
+      await A.page.keyboard.press("Escape").catch(() => {});
+      await sleep(400);
+      await goScreen(A.page, "home");
+      await sleep(700);
+      const resumeVisible = await visible(A.page, "#resume-bar");
+      if (resumeVisible) return "le bandeau « Reprendre » reste affiché après l'abandon";
+      const copie = await A.page.evaluate(() => localStorage.getItem("daona_partie_locale"));
+      if (copie) return "la copie locale de la partie abandonnée subsiste";
+      return true;
+    });
+  }
+
+  await step("variante en ligne : l'état serveur monte le plateau et la préparation", async () => {
+    await A.page.evaluate(() => {
+      const E = window.FanoronDimy;
+      const s = E.createState();
+      const state = {
+        game: "fanoron-dimy", board: s.board, turn: s.turn, silent: s.silent,
+        chain: null, over: false, winner: 0, reason: null, last: null, moves: [],
+        mode: "online", format: { id: "blitz", name: "Blitz", time: 600, label: "10 min" },
+        clock: { 1: 600, 2: 600 }, wage: 0,
+        player1: { id: 1, pseudo: "V", elo: 1000 },
+        player2: { id: 2, pseudo: "Adv", elo: 1000 },
+        opponent: { id: 2, pseudo: "Adv", elo: 1000 },
+        prepUntil: Date.now() + 3000, serverNow: Date.now(),
+      };
+      window.App.go("board");
+      window.Fanorona.applyVarianteState("fanoron-dimy", state, {
+        mode: "online", playerNum: 1,
+        opponent: { pseudo: "Adv", elo: 1000 }, spectator: false, onMove: () => {},
+      });
+    });
+    await sleep(350);
+    const d = await A.page.evaluate(() => ({
+      cells: document.querySelectorAll("#fanorona-board .fp-cell").length,
+      prep: window.Fanorona.isPreparing(),
+      pill: !document.getElementById("prep-count").hidden,
+      undoHidden: document.getElementById("btn-undo").hidden,
+    }));
+    if (d.cells !== 25) return "plateau en ligne incomplet : " + d.cells + " cases";
+    if (!d.prep) return "la préparation serveur n'est pas active";
+    if (!d.pill) return "le compte à rebours n'est pas affiché";
+    if (!d.undoHidden) return "le bouton Annuler est visible hors entraînement";
+    const done = await until(A.page, () => !window.Fanorona.isPreparing(), 6000);
+    return done ? true : "la préparation serveur ne se termine pas";
   });
 }
 
@@ -1141,9 +1433,9 @@ const waitVisible = (page, sel, ms = 25000) => until(page, (s) => {
 }, sel, ms);
 
 async function s5_online(browser) {
-  const A = await ensure(browser, "A");
-  const B = await ensure(browser, "B");
-  const C = await ensure(browser, "C", { signup: false });
+  const A = await ensure(browser, "M1");
+  const B = await ensure(browser, "M2");
+  const C = await ensure(browser, "M3", { signup: false });
 
   await step("le troisième joueur s'inscrit et devient ami avec le premier (pour le spectacle)", async () => {
     const r = await uiSignup(C.page, C.pseudo);
@@ -1162,7 +1454,26 @@ async function s5_online(browser) {
     return true;
   });
 
+  await step("les deux joueurs sont vérifiés (KYC) pour jouer avec une mise", async () => {
+    for (const P of [A, B]) {
+      let s = await stateOf(P.page);
+      if (!s.kyc) {
+        const r = await verifyKycViaApi(P.page, browser);
+        if (!r || r.status !== "verified") return "KYC impossible pour " + P.pseudo;
+        await P.page.reload({ waitUntil: "domcontentloaded" });
+        await sleep(1800);
+        s = await stateOf(P.page);
+      }
+      if (!s.kyc) return "KYC non relu par l'application pour " + P.pseudo;
+      if (s.balance < 500) return `solde insuffisant pour ${P.pseudo} : ${s.balance} Ar`;
+    }
+    return true;
+  });
+
+  let soldesAvant = { A: null, B: null };
   await step("les deux joueurs lancent la recherche d'adversaire classée", async () => {
+    soldesAvant.A = (await stateOf(A.page)).balance;
+    soldesAvant.B = (await stateOf(B.page)).balance;
     for (const P of [A, B]) {
       const r = await wizard(P.page, { mode: "online", fmt: "blitz" });
       if (r !== true) return `assistant indisponible pour ${P.pseudo} : ${r}`;
@@ -1191,6 +1502,17 @@ async function s5_online(browser) {
     const okA = await waitVisible(A.page, "#choose-pile", 25000);
     const okB = await waitVisible(B.page, "#choose-pile", 25000);
     if (!okA || !okB) return `modale de tirage au sort absente (joueur 1 : ${okA}, joueur 2 : ${okB})`;
+    return true;
+  });
+
+  await step("la mise de matchmaking (500 Ar) est débitée chez les deux joueurs", async () => {
+    const attenduA = soldesAvant.A - 500, attenduB = soldesAvant.B - 500;
+    const okA = await until(A.page, (w) => window.App.state().balance === w, attenduA, 10000);
+    const okB = await until(B.page, (w) => window.App.state().balance === w, attenduB, 10000);
+    if (!okA || !okB) {
+      const a = await stateOf(A.page), b = await stateOf(B.page);
+      return `soldes ${a.balance}/${b.balance} au lieu de ${attenduA}/${attenduB}`;
+    }
     return true;
   });
 
@@ -1240,9 +1562,9 @@ async function s5_online(browser) {
    S6 — SUITE DE LA PARTIE EN LIGNE : coups diffusés, spectateur, abandon
    ========================================================================= */
 async function s6_online_play(browser) {
-  const A = await ensure(browser, "A");
-  const B = await ensure(browser, "B");
-  const C = await ensure(browser, "C");
+  const A = await ensure(browser, "M1");
+  const B = await ensure(browser, "M2");
+  const C = await ensure(browser, "M3");
   let mover = null, other = null;
 
   await step("le joueur qui a la main joue un coup au clic", async () => {
@@ -1329,6 +1651,7 @@ async function s6_online_play(browser) {
     if (!/abandon|Défaite|Victoire|partie/i.test(tMover)) return "aucun résultat chez celui qui abandonne : « " + tMover.slice(0, 70) + " »";
     if (!/abandon|Défaite|Victoire|partie/i.test(tOther)) return "aucun résultat chez l'adversaire : « " + tOther.slice(0, 70) + " »";
     if (!/abandon/i.test(tOther + tMover)) return "le motif d'abandon n'est pas indiqué";
+    if (!/\+900\s*Ar|900\s*Ar/.test(tOther)) return "le vainqueur ne voit pas son gain de 900 Ar : « " + tOther.slice(0, 90) + " »";
     return true;
   });
 
@@ -2232,6 +2555,25 @@ async function s11_chat(browser) {
   const A = await ensure(browser, "A");
   const C = await ensure(browser, "C");
 
+  /* La base JETABLE ne contient pas le jeu de démonstration : on crée un
+     contact réel (amitié) pour que la messagerie ait une conversation à
+     mesurer. Sans cela, l'écran sort par son état vide légitime. */
+  await step("mise en place : un contact réel pour la messagerie", async () => {
+    const add = await uiAddFriend(A, C.pseudo);
+    if (add !== true) return add;
+    await goScreen(C.page, "friends");
+    const seen = await until(C.page, () => {
+      const p = document.getElementById("freq-panel");
+      return !!p && !!p.querySelector("[data-accept]");
+    }, 9000);
+    if (!seen) return "la demande d'ami n'est pas arrivée chez le contact";
+    await C.page.locator("#freq-panel [data-accept]").first().click();
+    await sleep(1300);
+    await A.page.reload({ waitUntil: "domcontentloaded" });
+    await sleep(1700);
+    return true;
+  });
+
   await step("le tiroir de messagerie s'ouvre et liste les joueurs connus", async () => {
     await goScreen(A.page, "home");
     await dismissModals(A.page);
@@ -2304,6 +2646,46 @@ async function s11_chat(browser) {
     return true;
   });
 
+  /* Retour terrain : « Retour » à côté de Fermer, dans la fenêtre de
+     conversation, doit ramener à la LISTE du dock sans fermer la messagerie. */
+  await step("Retour ramène à la liste de la messagerie sans fermer le dock", async () => {
+    const fenetre = await uiOpenChatPopup(A.page, C.pseudo);
+    if (fenetre !== true) return fenetre;
+    await sleep(400);
+    const aRetour = await A.page.evaluate((p) =>
+      !!document.querySelector(`.chat-pop[data-pop="${p}"] [data-pop-back]`), C.pseudo);
+    if (!aRetour) return "aucun bouton Retour dans la fenêtre de conversation";
+    await A.page.click(`[data-pop-back="${C.pseudo}"]`);
+    await sleep(700);
+    const etat = await A.page.evaluate((p) => ({
+      pop: !!document.querySelector(`.chat-pop[data-pop="${p}"]`),
+      liste: !!document.querySelector("#chat-tray .chat-panel"),
+      fab: !!document.getElementById("chat-fab"),
+    }), C.pseudo);
+    if (etat.pop) return "la fenêtre reste ouverte après Retour";
+    if (!etat.liste) return "la liste de la messagerie n'est pas rouverte";
+    if (!etat.fab) return "le Retour a fermé toute la messagerie";
+    /* Remise en état : le prochain scénario mesure le clic extérieur. */
+    await A.page.click("#chat-fab").catch(() => {});
+    await sleep(400);
+    return true;
+  });
+
+  /* Fermeture automatique du DOCK (liste de la messagerie) au clic extérieur :
+     pas besoin de recliquer sur la bulle. */
+  await step("un clic hors du dock de messagerie le referme automatiquement", async () => {
+    await A.page.click("#chat-fab");
+    await sleep(500);
+    const ouvert = await A.page.evaluate(() => !!document.querySelector("#chat-tray .chat-panel"));
+    if (!ouvert) return "le dock ne s'ouvre pas au clic sur la bulle";
+    await A.page.mouse.click(20, 300);
+    await sleep(600);
+    const encore = await A.page.evaluate(() => !!document.querySelector("#chat-tray .chat-panel"));
+    if (encore) return "le dock reste ouvert après un clic extérieur";
+    const bulle = await A.page.evaluate(() => !!document.getElementById("chat-fab"));
+    return bulle ? true : "la bulle de messagerie a disparu";
+  });
+
   await step("un clic À L'EXTÉRIEUR de la fenêtre la referme et garde le brouillon", async () => {
     /* Un point NEUTRE de la page : hors de toute fenêtre et sans action propre,
        sinon le clic extérieur naviguerait au passage et fausserait la mesure. */
@@ -2357,6 +2739,7 @@ const SCENARIOS = [
   ["S1", "Authentification : inscription, session, déconnexion, reconnexion", () => s1_auth(BROWSER)],
   ["S2", "Navigation : chaque écran s'ouvre et se remplit", () => s2_nav(BROWSER)],
   ["S3", "Entraînement contre l'IA : assistant, plateau, tirage au sort, coups", () => s3_ai(BROWSER)],
+  ["S3B", "Variantes 5×5 et 3×3 : préparation, animation et annulation", () => s3b_variantes(BROWSER)],
   ["S4", "Amis : recherche, demande, acceptation, liste", () => s4_friends(BROWSER)],
   ["S5", "Partie classée en ligne : matchmaking et tirage au sort", () => s5_online(BROWSER)],
   ["S6", "Partie en ligne : coups diffusés, spectateur, abandon", () => s6_online_play(BROWSER)],
@@ -3393,6 +3776,21 @@ async function s13_datafix(browser) {
        le laisse à l'étape 4, et « Continuer » y lancerait une partie au lieu
        d'avancer. Passer par un autre écran le fait repartir de l'étape 1 — c'est
        le comportement de l'application, pas un contournement de test. */
+    /* Le matchmaking est désormais un jeu PAR MISE : les deux joueurs doivent
+       être vérifiés (KYC) et disposer de la mise minimale. On le fait ici pour
+       que S13 reste autonome, comme S9 le fait pour son entrée de tournoi. */
+    for (const P of [A, B]) {
+      let s = await stateOf(P.page);
+      if (!s.kyc) {
+        const r = await verifyKycViaApi(P.page, browser);
+        if (!r || r.status !== "verified") return "KYC impossible pour " + P.pseudo;
+        await P.page.reload({ waitUntil: "domcontentloaded" });
+        await sleep(1800);
+        s = await stateOf(P.page);
+      }
+      if (!s.kyc) return "KYC non relu par l'application pour " + P.pseudo;
+      if (s.balance < 500) return `solde insuffisant pour ${P.pseudo} : ${s.balance} Ar`;
+    }
     for (const P of [A, B]) {
       await dismissModals(P.page);
       /* L'assistant de partie REPREND l'étape laissée (S12 l'a mené à l'étape 4 du
@@ -3455,7 +3853,36 @@ async function s13_datafix(browser) {
     if (!(await ready(B.page))) return "le plateau ne s'ouvre pas chez le second joueur";
     await A.page.click("#btn-resign");
     await sleep(700);
-    if (!(await visible(A.page, "#resign-ok"))) return "confirmation d'abandon non affichée";
+    /* S11 peut laisser le dock de messagerie ouvert : le premier clic le
+       referme (comportement demandé) et n'atteint pas le bouton. Un second clic
+       est alors le geste réel de l'utilisateur. */
+    if (!(await visible(A.page, "#resign-ok"))) {
+      await A.page.click("#btn-resign");
+      await sleep(700);
+    }
+    if (!(await visible(A.page, "#resign-ok"))) {
+      const diag = await A.page.evaluate(() => {
+        const m = document.querySelector(".modal, #modal");
+        const b = document.getElementById("btn-resign");
+        const ov = document.getElementById("modal-overlay");
+        const ok = document.getElementById("resign-ok");
+        const r = ok ? ok.getBoundingClientRect() : null;
+        return {
+          modal: m ? (m.innerText || "").slice(0, 100).replace(/\s+/g, " ") : null,
+          modalShow: m ? m.classList.contains("show") : null,
+          overlayShow: ov ? ov.classList.contains("show") : null,
+          ok: !!ok,
+          rect: r ? [Math.round(r.width), Math.round(r.height), Math.round(r.x), Math.round(r.y)] : null,
+          active: window.Fanorona && window.Fanorona.isActive ? window.Fanorona.isActive() : null,
+          mode: window.Fanorona && window.Fanorona.state ? (window.Fanorona.state() || {}).mode : null,
+          session: window.App && window.App.state ? window.App.state().currentSession : null,
+          btnDisabled: b ? !!b.disabled : null,
+          dock: !!document.querySelector("#chat-tray .chat-panel"),
+          popups: document.querySelectorAll("#chat-tray .chat-pop").length,
+        };
+      });
+      return "confirmation d'abandon non affichée — " + JSON.stringify(diag);
+    }
     await A.page.click("#resign-ok");
     await sleep(3200);
     return true;

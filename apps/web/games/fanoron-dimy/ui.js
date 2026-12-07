@@ -37,7 +37,9 @@
       const res = engine.applyMove(state, move);
       if (!res || !res.ok) return { moved: false, reason: (res && res.error) || "refuse", move };
       state = res.state;
-      selected = null;
+      /* PRISE EN CHAINE : le pion actif reste selectionne — c'est lui, et lui
+         seul, que le moteur autorise a poursuivre. */
+      selected = state.chain ? state.chain.from : null;
       onMove(res.move, state);
       return { moved: true, move: res.move, state };
     }

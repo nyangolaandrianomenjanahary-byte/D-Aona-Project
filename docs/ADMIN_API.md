@@ -66,6 +66,7 @@ entièrement éteint ne peut plus se rallumer.
 | `GET /api/admin/finance` | `finance.read` | soldes, engagé, payé, flux |
 | `GET /api/admin/accounting?format=csv` | `finance.export` | CSV (BOM UTF-8, `;`) |
 | `GET /api/admin/withdrawals?status=&limit=` | `withdrawals.read` | `{ withdrawals, methods, dailyCap, minAmount, totals }` |
+| `GET /api/admin/deposits?status=&limit=` | `finance.read` | `{ deposits, methods, min, max, pendingMax }` — file d'instruction des dépôts |
 | `GET /api/admin/ads` | `campaigns.read` | `{ ads }` |
 | `GET /api/admin/roles` | `roles.read` | `{ roles, modules }` |
 | `GET /api/admin/assignments` | `roles.read` | `{ assignments }` |

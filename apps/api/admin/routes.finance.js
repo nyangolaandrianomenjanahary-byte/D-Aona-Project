@@ -34,7 +34,46 @@ module.exports = async function financeRoutes(o) {
     return o.respond(o.res, Finance.overview()), true;
   }
 
-  if (head !== "withdrawals") return false;
+  if (head !== "withdrawals" && head !== "deposits") return false;
+
+  /* ---------- DÉPÔTS ----------
+     Même contrat que les retraits, avec le module `finance` déjà existant : on
+     n'ajoute PAS un 16ᵉ module à la grille de permissions (15 modules × 6
+     actions = 90, un invariant vérifié par les tests). Un dépôt non prouvé ne
+     crédite rien tant qu'il n'est pas instruit ici. */
+  if (head === "deposits") {
+    if (method === "GET" && parts.length === 1) {
+      if (!o.guard("finance.read")) return true;
+      return o.respond(o.res, {
+        deposits: Finance.listDeposits({
+          status: url.searchParams.get("status") || "all",
+          limit: url.searchParams.get("limit"),
+        }),
+        methods: Finance.METHODS,
+        min: Finance.DEPOSIT_MIN,
+        max: Finance.DEPOSIT_MAX,
+        pendingMax: Finance.DEPOSIT_PENDING_MAX,
+      }), true;
+    }
+    if (method === "POST" && parts.length === 3 && parts[2] === "review") {
+      if (!o.guard("finance.review")) return true;
+      const id = intParam(parts[1]);
+      const b = await o.body();
+      if (!b) return o.respond(o.res, { error: "Requête trop volumineuse" }, 413), true;
+      const r = Finance.reviewDeposit(id, b, o.actor);
+      if (!r.ok) return o.refuse(o.res, r), true;
+      o.audit({
+        action: b.decision === "approve" ? "deposits.approve" : "deposits.reject",
+        target: `deposit:${id}`,
+        detail: { amount: r.request.amount, pseudo: r.request.pseudo, reason: b.reason || null },
+      });
+      o.broadcast("deposits");
+      /* Le joueur doit voir son solde bouger sans recharger la page. */
+      if (b.decision === "approve") o.notifyWallet(r.request.userId);
+      return o.respond(o.res, r), true;
+    }
+    return false;
+  }
 
   /* ---------- GET /api/admin/withdrawals?status=&limit= ---------- */
   if (method === "GET" && parts.length === 1) {
