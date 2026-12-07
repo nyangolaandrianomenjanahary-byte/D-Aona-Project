@@ -239,11 +239,15 @@ module.exports = async function handler(req, res) {
   /* ---------- Config publique (même si DB pas encore configurée, renvoie formats) ---------- */
   if (method === "GET" && pathname === "/api/config") {
     const rt = realtimeConfig();
+    /* `oauth` = fournisseurs réellement activés dans Supabase. Le frontend s'en
+       sert pour n'afficher QUE des boutons qui mènent quelque part. */
+    const oauth = await OAuth.enabledProviders();
     return respond(res, {
       serverless: true,
       supabaseUrl: rt.enabled ? rt.url : null,
       supabaseAnonKey: rt.enabled ? rt.anonKey : null,
       realtimeEnabled: rt.enabled,
+      oauth,
       formats: DATA.FORMATS,
       games: DATA.GAMES_CATALOG,
       provinces: DATA.PROVINCES,
@@ -322,7 +326,13 @@ module.exports = async function handler(req, res) {
        PKCE ; le serveur fait l'échange, lit l'identité vérifiée et rend une
        session maison. Le jeton Supabase ne sort jamais du serveur. */
     if (method === "GET" && pathname === "/api/auth/providers") {
-      return respond(res, OAuth.providers());
+      const enabled = await OAuth.enabledProviders();
+      const base = OAuth.providers();
+      return respond(res, {
+        enabled: !!(base.enabled && (enabled.google || enabled.facebook)),
+        google: enabled.google,
+        facebook: enabled.facebook,
+      });
     }
 
     if (method === "POST" && pathname === "/api/auth/oauth") {

@@ -40,6 +40,28 @@ function providers() {
   return { enabled: authConfig().enabled, google: authConfig().enabled, facebook: authConfig().enabled };
 }
 
+/* Quels fournisseurs sont RÉELLEMENT activés dans le projet Supabase ?
+   `GET /auth/v1/settings` est public et fait autorité : c'est lui qui dit si
+   un client Google/Facebook a été configuré. Sans cela, le frontend afficherait
+   un bouton Facebook sur un déploiement où Facebook n'est pas branché — et le
+   joueur cliquerait pour rien. En cas d'échec réseau, on ne promet rien. */
+async function enabledProviders() {
+  const cfg = authConfig();
+  if (!cfg.enabled) return { google: false, facebook: false };
+  try {
+    const res = await fetch(`${cfg.url}/auth/v1/settings`, {
+      headers: { apikey: cfg.anonKey },
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!res.ok) return { google: false, facebook: false };
+    const body = await res.json();
+    const ext = (body && body.external) || {};
+    return { google: ext.google === true, facebook: ext.facebook === true };
+  } catch (_) {
+    return { google: false, facebook: false };
+  }
+}
+
 /* Échange PKCE auprès de Supabase Auth. C'est le SEUL appel où la clé `anon`
    sert : elle identifie le projet, elle n'autorise aucune lecture en base. */
 async function exchangeCode({ code, codeVerifier }) {
@@ -231,4 +253,4 @@ async function login({ code, codeVerifier, provider = null, userAgent = null, ip
   };
 }
 
-module.exports = { providers, login, identityOf, authConfig };
+module.exports = { providers, enabledProviders, login, identityOf, authConfig };

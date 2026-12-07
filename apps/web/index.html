@@ -10565,6 +10565,11 @@ const App = (() => {
       }
       const u = new URL(cfg.supabaseUrl.replace(/\/+$/, "") + "/auth/v1/authorize");
       u.searchParams.set("provider", provider);
+      /* `flow_type=pkce` est INDISPENSABLE : sans lui, GoTrue enregistre l'état
+         du parcours comme un flux implicite et refuse ensuite l'échange
+         (`grant_type=pkce` répond « invalid flow state, no valid flow state
+         found »). C'est exactement ce que fait supabase-js. */
+      u.searchParams.set("flow_type", "pkce");
       /* Retour EXACTEMENT sur cette page : Supabase doit avoir cette URL dans
          sa liste de redirections autorisées. */
       u.searchParams.set("redirect_to", location.origin + location.pathname);
@@ -10613,12 +10618,16 @@ const App = (() => {
       }
     }
 
-    /* Monte les boutons. Le bloc reste `hidden` si Supabase n'est pas branché. */
+    /* Monte les boutons. Chaque bouton n'apparaît QUE si Supabase déclare le
+       fournisseur actif (`/api/config` -> oauth) : un bouton Facebook sur un
+       déploiement sans Facebook serait un clic perdu. Le bloc entier reste
+       masqué si aucun fournisseur n'est disponible. */
     function mount() {
       const box = document.getElementById("wb-social");
       if (!box) return;
       const buttons = Array.prototype.slice.call(box.querySelectorAll("[data-provider]"));
       buttons.forEach((btn) => {
+        btn.hidden = true;   // rien n'est promis avant la réponse du serveur
         btn.addEventListener("click", async () => {
           const provider = btn.getAttribute("data-provider");
           buttons.forEach((b) => { b.disabled = true; });
@@ -10631,7 +10640,18 @@ const App = (() => {
         });
       });
       API.config()
-        .then((cfg) => { if (cfg && cfg.supabaseUrl && cfg.supabaseAnonKey) box.hidden = false; })
+        .then((cfg) => {
+          if (!cfg || !cfg.supabaseUrl || !cfg.supabaseAnonKey) return;
+          const on = cfg.oauth || {};
+          let any = false;
+          buttons.forEach((btn) => {
+            const p = btn.getAttribute("data-provider");
+            const ok = on[p] === true;
+            btn.hidden = !ok;
+            if (ok) any = true;
+          });
+          box.hidden = !any;
+        })
         .catch(() => {});
     }
 
@@ -17946,6 +17966,10 @@ const App = (() => {
           });
       })
       .catch((e) => {
+        /* Le détail technique (code + message Supabase) reste en console : un
+           joueur n'a rien à faire d'un « invalid flow state », mais sans lui
+           l'équipe ne peut pas diagnostiquer un retour de fournisseur. */
+        if (e && e.body) console.error("[oauth]", e.body.code || "", e.body.detail || e.body.error || "");
         toast((e && e.message) || "Connexion sociale impossible.", "error", 6000);
         return autoLogin();
       });
