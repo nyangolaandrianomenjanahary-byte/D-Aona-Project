@@ -465,10 +465,13 @@ async function handleRtAction(user, msg) {
       } catch (err) {
         console.error("[rt] presence:", err && err.message);
       }
-      const activeRow = await one(
-        "SELECT * FROM game_sessions WHERE status = 'playing' AND (p1_id = $1 OR p2_id = $1) ORDER BY updated_at DESC LIMIT 1",
-        [user.id]
-      );
+      /* `findPlayingByUser` est la SEULE requête qui sache retrouver la partie
+         en cours d'un joueur : les colonnes de `game_sessions` sont
+         `player1_id` / `player2_id`. La copie locale qui vivait ici interrogeait
+         `p1_id` / `p2_id` (les noms de `pending_matches` et
+         `tournament_matches`) et répondait « column p1_id does not exist » à
+         chaque connexion. */
+      const activeRow = await GameSessionStore.findPlayingByUser(user.id);
       if (activeRow) {
         const s = rehydrateSession(activeRow);
         if (s && !s.over) {
