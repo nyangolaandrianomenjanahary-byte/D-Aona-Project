@@ -119,18 +119,28 @@ function identityOf(sbUser, requestedProvider) {
   };
 }
 
-/* Un pseudo lisible dérivé du nom du fournisseur, borné à la règle du site
-   (3 à 14 caractères, lettres/chiffres/._-). */
+/* Un pseudo lisible dérivé du compte du fournisseur, borné à la règle du site
+   (3 à 14 caractères, lettres/chiffres/._-).
+
+   Ordre de préférence — c'est ce qui rend un compte Google RECONNAISSABLE :
+     1. le nom affiché, espaces retirés (« Ny angola ANDRIANOMENJANAHARY » ->
+        « NyangolaANDRIANOMENJANAHARY », tronqué à 12) ;
+     2. à défaut, la partie locale de l'adresse e-mail.
+   L'ancienne version ne prenait que le PREMIER mot du nom : « Ny » ne faisait
+   que deux caractères, et tout compte Google s'appelait donc « NyJoueur ». */
 function pseudoBase(displayName, email) {
-  const raw = String(displayName || "").trim() || String(email || "").split("@")[0] || "";
-  const first = raw.split(/\s+/).filter(Boolean)[0] || raw;
-  let p = String(first)
+  const strip = (s) => String(s || "")
     .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^A-Za-z0-9_.\-]/g, "")
-    .replace(/^[._-]+|[._-]+$/g, "")
-    .slice(0, 12);
-  if (p.length < 3) p = (p + "Joueur").slice(0, 12);
-  return p;
+    .replace(/[^A-Za-z0-9_.\-]/g, "");
+
+  const fromName = strip(displayName).slice(0, 12);
+  if (fromName.length >= 3) return fromName;
+
+  const fromEmail = strip(String(email || "").split("@")[0]).slice(0, 12);
+  if (fromEmail.length >= 3) return fromEmail;
+
+  const fallback = strip(String(email || "").split("@")[0] || displayName || "");
+  return (fallback + "Joueur").slice(0, 12);
 }
 
 async function uniquePseudo(base) {
