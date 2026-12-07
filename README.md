@@ -8,12 +8,15 @@ Le dépôt sépare **trois choses** qui n'ont pas le même rythme de vie :
 | Dossier | Rôle | Déployé sur |
 |---|---|---|
 | `apps/web/` | Frontend (SPA HTML/CSS/JS) | **Vercel** |
-| `apps/api/` | Backend : API REST + WebSocket, autorité du jeu | **Render / Railway** |
+| `apps/api/` | Backend : API REST + WebSocket, autorité du jeu | **Render / Railway** (mode A) |
+| `api/` | Backend serverless (même API, sans WebSocket) | **Vercel** (mode B — *déployé*) |
 | `supabase/` | Base de données : schéma Postgres, index, RLS | **Supabase** |
 
-> Le backend n'est **pas** sur Vercel : Vercel est *serverless* et ne peut pas
-> héberger un WebSocket persistant avec de l'état en mémoire (parties, horloges,
-> matchmaking). Voir [ARCHITECTURE.md](ARCHITECTURE.md).
+> Le backend n'est **pas** sur Vercel en mode A : Vercel est *serverless* et ne
+> peut pas héberger un WebSocket persistant avec de l'état en mémoire (parties,
+> horloges, matchmaking). Le mode B (tout-Vercel) contourne la limite avec
+> Supabase Realtime ; c'est **celui qui tourne en production** aujourd'hui.
+> Voir [ARCHITECTURE.md](ARCHITECTURE.md).
 
 Deux modes de déploiement coexistent et partagent le même frontend et la même
 base — le client choisit tout seul en interrogeant `/api/config` :
@@ -64,16 +67,21 @@ cd apps/api && node test_ui_scenarios.js    # campagne navigateur (135 vérifica
 
 ## Déploiement
 
+**L'application est en ligne** — voir [docs/DEPLOIEMENT-PRODUCTION.md](docs/DEPLOIEMENT-PRODUCTION.md)
+pour les URL réelles, les variables, la configuration OAuth et les points qui
+cassent le parcours de connexion.
+
 | Étape | Où | Guide |
 |---|---|---|
-| Schéma de base | `npx supabase db push` | [RUNBOOK-DEPLOY](docs/RUNBOOK-DEPLOY.md) §3 |
-| Backend | Render → Blueprint (`render.yaml`) | [RUNBOOK-DEPLOY](docs/RUNBOOK-DEPLOY.md) §3 |
-| Frontend | Vercel → Root Directory `apps/web` | [RUNBOOK-DEPLOY](docs/RUNBOOK-DEPLOY.md) §3 |
+| Schéma de base | `supabase/schema.sql` (auto au 1er démarrage) ou `npm run setup:supabase` | [DEPLOIEMENT-PRODUCTION](docs/DEPLOIEMENT-PRODUCTION.md) §3 |
+| Verrou RLS | `npm run db:lockdown` | [DEPLOIEMENT-PRODUCTION](docs/DEPLOIEMENT-PRODUCTION.md) §3.2 |
+| Connexion sociale | Google Cloud + Supabase Auth | [DEPLOIEMENT-PRODUCTION](docs/DEPLOIEMENT-PRODUCTION.md) §4 |
+| Backend / frontend | `git push` → Vercel `main` | [RUNBOOK-DEPLOY](docs/RUNBOOK-DEPLOY.md) §3 |
 | Ce qui reste à faire | — | [NEXT-STEPS](docs/NEXT-STEPS.md) |
 
 La variable qui relie les deux mondes est `D_AONA_PUBLIC_API_URL` (frontend) ;
 sans elle, `config.js` reste vide et le frontend cherche l'API sur son **propre**
-domaine — c'est le piège n°1 d'un déploiement séparé.
+domaine — c'est le mode tout-Vercel, et c'est celui qui est déployé.
 
 ---
 
@@ -82,6 +90,7 @@ domaine — c'est le piège n°1 d'un déploiement séparé.
 | Document | Contenu |
 |---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | couches, frontières, contrats des jeux |
+| [docs/DEPLOIEMENT-PRODUCTION.md](docs/DEPLOIEMENT-PRODUCTION.md) | ce qui est réellement en ligne : URL, variables, OAuth, vérifications |
 | [docs/DATA-MODEL.md](docs/DATA-MODEL.md) | dictionnaire des 31 tables, types, clés, RLS |
 | [docs/API-CONTRACT.md](docs/API-CONTRACT.md) | 43 routes REST + 39 messages WebSocket, générés depuis le code |
 | [docs/RUNBOOK-DEPLOY.md](docs/RUNBOOK-DEPLOY.md) | déployer, vérifier, revenir arrière |
