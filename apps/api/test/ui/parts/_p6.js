@@ -382,6 +382,16 @@ async function s3b_variantes(browser) {
   }
 
   await step("variante en ligne : l'état serveur monte le plateau et la préparation", async () => {
+    /* `go("board")` pose le hash : le routeur active l'écran au tour suivant.
+       Sans attendre cette activation, le compte à rebours est calculé alors
+       que `#screen-board` est encore caché (`offsetParent === null`), donc la
+       pastille reste masquée jusqu'au prochain battement de ticker. On attend
+       donc l'écran actif avant d'injecter l'état serveur. */
+    await A.page.evaluate(() => { window.App.go("board"); });
+    if (!(await until(A.page, () => {
+      const s = document.getElementById("screen-board");
+      return !!s && s.classList.contains("active");
+    }, 5000))) return "l'écran plateau ne s'active pas";
     await A.page.evaluate(() => {
       const E = window.FanoronDimy;
       const s = E.createState();
@@ -395,11 +405,12 @@ async function s3b_variantes(browser) {
         opponent: { id: 2, pseudo: "Adv", elo: 1000 },
         prepUntil: Date.now() + 3000, serverNow: Date.now(),
       };
-      window.App.go("board");
       window.Fanorona.applyVarianteState("fanoron-dimy", state, {
         mode: "online", playerNum: 1,
         opponent: { pseudo: "Adv", elo: 1000 }, spectator: false, onMove: () => {},
       });
+      /* Même rafraîchissement que `onVariantServerState()` dans l'application. */
+      window.Fanorona.tickPrep();
     });
     await sleep(350);
     const d = await A.page.evaluate(() => ({

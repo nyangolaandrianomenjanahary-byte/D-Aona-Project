@@ -60,6 +60,18 @@ async function s12_match(browser) {
   const mtOuvrirDefi = async (p, pseudo) => {
     await goMatchTab(p.page, "defis");
     const sel = '#mt-online-root [data-mtdefy="' + pseudo + '"]';
+    /* La colonne « Joueurs en ligne » est plafonnée à MT_LIST_MAX (4) et
+       propose « Voir les N joueurs connectés ». En campagne complète, les
+       navigateurs des scénarios précédents restent connectés : l'adversaire
+       peut donc être au-delà du premier écran. On déplie la liste comme le
+       ferait un joueur avant de le chercher. */
+    if (!(await until(p.page, (s) => !!document.querySelector(s), sel, 1400))) {
+      const more = p.page.locator('#mt-online-root [data-mtonline="all"]');
+      if (await more.count()) {
+        await more.first().click();
+        await sleep(300);
+      }
+    }
     if (!(await until(p.page, (s) => !!document.querySelector(s), sel, 9000))) {
       return "adversaire « " + pseudo + " » absent de la colonne Joueurs en ligne";
     }
@@ -133,8 +145,33 @@ async function s12_match(browser) {
   for (const P of [A, B]) {
     await apiFromPage(P.page, "/api/deposit", "POST", { amount: 8000, operator: "MVola" });
     await P.page.reload({ waitUntil: "domcontentloaded" });
-    await sleep(2400);
+    /* Après un rechargement, le WebSocket se réauthentifie de façon asynchrone.
+       On attend qu'il soit ouvert avant de passer à la suite : sans cela, le
+       premier écran Match pouvait demander /api/chat/contacts avant que
+       l'adversaire ne soit enregistré dans `connections`, et sa présence
+       manquait jusqu'au prochain passage sur l'écran. */
+    await until(P.page, () => !!(window.API && window.API.isConnected()), 10000);
   }
+  /* La présence serveur est lue par /api/chat/contacts : `isConnected()` seul
+     peut être vrai avant que le message `auth` de la socket n'ait été traité.
+     On interroge donc l'API réelle, comme le fait `refreshPresence()` dans
+     l'application, jusqu'à ce que chaque joueur voie l'autre en ligne. */
+  const voitEnLigne = (page, pseudo) => until(page, async (p) => {
+    try {
+      const token = localStorage.getItem("daona_token");
+      const r = await fetch("/api/chat/contacts", { headers: token ? { Authorization: "Bearer " + token } : {} });
+      const d = await r.json();
+      return (d.onlineUsers || []).some((u) => u.pseudo === p);
+    } catch (e) { return false; }
+  }, pseudo, 12000);
+  const attendrePresence = async () => {
+    if (!(await voitEnLigne(A.page, B.pseudo))) return `B (${B.pseudo}) n'est pas visible en ligne depuis A`;
+    if (!(await voitEnLigne(B.page, A.pseudo))) return `A (${A.pseudo}) n'est pas visible en ligne depuis B`;
+    return true;
+  };
+  await step("présence : les deux joueurs se voient en ligne avant les défis", async () => {
+    return attendrePresence();
+  });
 
   await step("l'écran Match est un héro avec trois tuiles de statistiques, aucun « À jouer »", async () => {
     await goScreen(A.page, "match");
@@ -347,6 +384,12 @@ async function s12_match(browser) {
   await step("un défi reçu affiche une jauge calée sur les dates du serveur", async () => {
     if (!(await mtVerify(A))) return "impossible de vérifier le KYC du destinataire";
     if (!(await mtVerify(B))) return "impossible de vérifier le KYC de l'expéditeur";
+    /* `mtVerify` recharge les pages quand le KYC est déjà validé : la socket
+       vient de se réauthentifier. On attend que la présence serveur soit
+       revenue des DEUX côtés avant de rouvrir Match, sinon la colonne
+       « Joueurs en ligne » est peinte avec l'état d'avant déconnexion. */
+    const presence = await attendrePresence();
+    if (presence !== true) return presence;
     await goMatchTab(A.page, "defis");
     const envoi = await mtSendChallenge(B, A.pseudo);
     if (envoi !== true) return envoi;

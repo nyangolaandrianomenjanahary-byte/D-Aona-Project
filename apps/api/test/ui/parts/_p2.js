@@ -60,6 +60,14 @@ async function newPlayer(browser, label) {
     const where = (m.location && m.location().url) || "";
     const txt = m.text().slice(0, 160);
     if (expectedFailures.some((f) => where.includes(f))) { authNoise.push(txt); return; }
+    /* Les polices Google (et toute ressource tierce) peuvent échouer quand le
+       réseau de la machine de test se coupe : le navigateur logue alors un
+       « net::ERR_INTERNET_DISCONNECTED » qui n'est pas une erreur de
+       l'application (la police de repli prend le relais). On n'ignore QUE les
+       échecs réseau dont l'URL est externe ; une erreur sur l'origine locale
+       ou une pageerror reste comptée. */
+    const externe = /^https?:\/\//i.test(where) && !where.startsWith(BASE);
+    if (externe && /^Failed to load resource: net::ERR_/i.test(txt)) return;
     jsErrors.push(`[${label}] console: ` + txt);
   });
   return { ctx, page, label };

@@ -52,6 +52,13 @@ function startServer(dbPath) {
       ...process.env,
       D_AONA_PORT: String(PORT),
       D_AONA_DB_PATH: dbPath,
+      /* Les dépôts sont désormais des demandes instruites par la finance. La
+         campagne UI vérifie le parcours de crédit (solde, retrait, historique),
+         pas la politique de preuve de paiement : on active donc le même
+         auto-confirm de test que `test_scenarios.js`. Sans ce drapeau, S7
+         échoue sur le crédit et laisse un modal ouvert qui fait cascader S8,
+         S12 et S13. */
+      D_AONA_DEPOSIT_AUTOCONFIRM: "1",
       /* Le quota d'authentification n'est PAS ce que ces scénarios mesurent
          (test_auth.js s'en charge, sur le serveur réel). Une campagne qui inscrit
          une dizaine de comptes depuis la même IP finissait par se limiter
@@ -169,6 +176,14 @@ async function newPlayer(browser, label) {
     const where = (m.location && m.location().url) || "";
     const txt = m.text().slice(0, 160);
     if (expectedFailures.some((f) => where.includes(f))) { authNoise.push(txt); return; }
+    /* Les polices Google (et toute ressource tierce) peuvent échouer quand le
+       réseau de la machine de test se coupe : le navigateur logue alors un
+       « net::ERR_INTERNET_DISCONNECTED » qui n'est pas une erreur de
+       l'application (la police de repli prend le relais). On n'ignore QUE les
+       échecs réseau dont l'URL est externe ; une erreur sur l'origine locale
+       ou une pageerror reste comptée. */
+    const externe = /^https?:\/\//i.test(where) && !where.startsWith(BASE);
+    if (externe && /^Failed to load resource: net::ERR_/i.test(txt)) return;
     jsErrors.push(`[${label}] console: ` + txt);
   });
   return { ctx, page, label };
@@ -686,7 +701,8 @@ async function s2_nav(browser) {
      Retour terrain n° 4 — carrousel publicitaire de l'Accueil
      =========================================================================
      Ce qui est vérifié ici est l'exigence telle qu'elle est écrite : le contenu
-     vient d'une liste CONFIGURABLE (on relit le fichier servi et on le compare au
+     vient d'une liste CONFIGURABLE (on relit la source servie par
+     `/api/ads/active`, avec le fichier `pubs.json` en repli, et on la compare au
      DOM), il défile tout seul, il se met en pause au survol, les points y mènent,
      le glissement horizontal change de bannière, et chaque bannière ouvre son lien
      dans un NOUVEL onglet. Les FLÈCHES sont vérifiées à part : visibles seulement au
@@ -694,8 +710,20 @@ async function s2_nav(browser) {
   await step("l'Accueil porte le carrousel publicitaire configuré (n° 4)", async () => {
     await goScreen(A.page, "home");
     await sleep(1400);
-    const conf = await (await fetch(BASE + "/assets/ad/pubs.json")).json();
-    const attendues = await A.page.evaluate((pubs) => window.App.pubsActives(pubs).map((p) => p.image), conf.pubs || []);
+    /* La table `ads` du back-office est la source de vérité ; le fichier
+       statique n'est que le repli si l'API ne répond pas un tableau. Une
+       réponse `{ pubs: [] }` est valide (campagne arrêtée) et ne doit pas
+       retomber sur le fichier, exactement comme dans `chargerPublis()`. */
+    let pubs;
+    try {
+      const api = await (await fetch(BASE + "/api/ads/active")).json();
+      if (api && Array.isArray(api.pubs)) pubs = api.pubs;
+    } catch (e) { /* repli ci-dessous */ }
+    if (!Array.isArray(pubs)) {
+      const conf = await (await fetch(BASE + "/assets/ad/pubs.json")).json();
+      pubs = (conf && conf.pubs) || [];
+    }
+    const attendues = await A.page.evaluate((pubs) => window.App.pubsActives(pubs).map((p) => p.image), pubs);
     const vu = await A.page.evaluate(() => {
       const car = document.getElementById("ad-car");
       if (!car) return null;
@@ -1317,6 +1345,16 @@ async function s3b_variantes(browser) {
   }
 
   await step("variante en ligne : l'état serveur monte le plateau et la préparation", async () => {
+    /* `go("board")` pose le hash : le routeur active l'écran au tour suivant.
+       Sans attendre cette activation, le compte à rebours est calculé alors
+       que `#screen-board` est encore caché (`offsetParent === null`), donc la
+       pastille reste masquée jusqu'au prochain battement de ticker. On attend
+       donc l'écran actif avant d'injecter l'état serveur. */
+    await A.page.evaluate(() => { window.App.go("board"); });
+    if (!(await until(A.page, () => {
+      const s = document.getElementById("screen-board");
+      return !!s && s.classList.contains("active");
+    }, 5000))) return "l'écran plateau ne s'active pas";
     await A.page.evaluate(() => {
       const E = window.FanoronDimy;
       const s = E.createState();
@@ -1330,11 +1368,12 @@ async function s3b_variantes(browser) {
         opponent: { id: 2, pseudo: "Adv", elo: 1000 },
         prepUntil: Date.now() + 3000, serverNow: Date.now(),
       };
-      window.App.go("board");
       window.Fanorona.applyVarianteState("fanoron-dimy", state, {
         mode: "online", playerNum: 1,
         opponent: { pseudo: "Adv", elo: 1000 }, spectator: false, onMove: () => {},
       });
+      /* Même rafraîchissement que `onVariantServerState()` dans l'application. */
+      window.Fanorona.tickPrep();
     });
     await sleep(350);
     const d = await A.page.evaluate(() => ({
@@ -2900,6 +2939,18 @@ async function s12_match(browser) {
   const mtOuvrirDefi = async (p, pseudo) => {
     await goMatchTab(p.page, "defis");
     const sel = '#mt-online-root [data-mtdefy="' + pseudo + '"]';
+    /* La colonne « Joueurs en ligne » est plafonnée à MT_LIST_MAX (4) et
+       propose « Voir les N joueurs connectés ». En campagne complète, les
+       navigateurs des scénarios précédents restent connectés : l'adversaire
+       peut donc être au-delà du premier écran. On déplie la liste comme le
+       ferait un joueur avant de le chercher. */
+    if (!(await until(p.page, (s) => !!document.querySelector(s), sel, 1400))) {
+      const more = p.page.locator('#mt-online-root [data-mtonline="all"]');
+      if (await more.count()) {
+        await more.first().click();
+        await sleep(300);
+      }
+    }
     if (!(await until(p.page, (s) => !!document.querySelector(s), sel, 9000))) {
       return "adversaire « " + pseudo + " » absent de la colonne Joueurs en ligne";
     }
@@ -2973,8 +3024,33 @@ async function s12_match(browser) {
   for (const P of [A, B]) {
     await apiFromPage(P.page, "/api/deposit", "POST", { amount: 8000, operator: "MVola" });
     await P.page.reload({ waitUntil: "domcontentloaded" });
-    await sleep(2400);
+    /* Après un rechargement, le WebSocket se réauthentifie de façon asynchrone.
+       On attend qu'il soit ouvert avant de passer à la suite : sans cela, le
+       premier écran Match pouvait demander /api/chat/contacts avant que
+       l'adversaire ne soit enregistré dans `connections`, et sa présence
+       manquait jusqu'au prochain passage sur l'écran. */
+    await until(P.page, () => !!(window.API && window.API.isConnected()), 10000);
   }
+  /* La présence serveur est lue par /api/chat/contacts : `isConnected()` seul
+     peut être vrai avant que le message `auth` de la socket n'ait été traité.
+     On interroge donc l'API réelle, comme le fait `refreshPresence()` dans
+     l'application, jusqu'à ce que chaque joueur voie l'autre en ligne. */
+  const voitEnLigne = (page, pseudo) => until(page, async (p) => {
+    try {
+      const token = localStorage.getItem("daona_token");
+      const r = await fetch("/api/chat/contacts", { headers: token ? { Authorization: "Bearer " + token } : {} });
+      const d = await r.json();
+      return (d.onlineUsers || []).some((u) => u.pseudo === p);
+    } catch (e) { return false; }
+  }, pseudo, 12000);
+  const attendrePresence = async () => {
+    if (!(await voitEnLigne(A.page, B.pseudo))) return `B (${B.pseudo}) n'est pas visible en ligne depuis A`;
+    if (!(await voitEnLigne(B.page, A.pseudo))) return `A (${A.pseudo}) n'est pas visible en ligne depuis B`;
+    return true;
+  };
+  await step("présence : les deux joueurs se voient en ligne avant les défis", async () => {
+    return attendrePresence();
+  });
 
   await step("l'écran Match est un héro avec trois tuiles de statistiques, aucun « À jouer »", async () => {
     await goScreen(A.page, "match");
@@ -3187,6 +3263,12 @@ async function s12_match(browser) {
   await step("un défi reçu affiche une jauge calée sur les dates du serveur", async () => {
     if (!(await mtVerify(A))) return "impossible de vérifier le KYC du destinataire";
     if (!(await mtVerify(B))) return "impossible de vérifier le KYC de l'expéditeur";
+    /* `mtVerify` recharge les pages quand le KYC est déjà validé : la socket
+       vient de se réauthentifier. On attend que la présence serveur soit
+       revenue des DEUX côtés avant de rouvrir Match, sinon la colonne
+       « Joueurs en ligne » est peinte avec l'état d'avant déconnexion. */
+    const presence = await attendrePresence();
+    if (presence !== true) return presence;
     await goMatchTab(A.page, "defis");
     const envoi = await mtSendChallenge(B, A.pseudo);
     if (envoi !== true) return envoi;

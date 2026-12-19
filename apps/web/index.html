@@ -15050,6 +15050,12 @@ const App = (() => {
      publicité ne peut plus être désactivée. Plus de mémoire locale
      `daona_ad_closed` non plus — la bannière est toujours rendue. */
   const AD_VISUEL = "assets/ad/yas-nperf-2025";
+  /* Les variantes responsives générées par `_gen_variants.py` s'appellent
+     `yas-nperf-800/1200.{avif,webp}` (sans le millésime), alors que l'image
+     principale et le repli SVG gardent `yas-nperf-2025`. Les deux préfixes
+     étaient confondus : le navigateur choisissait une source AVIF inexistante
+     et logait un 404 avant de peindre le WebP. */
+  const AD_VISUEL_VAR = "assets/ad/yas-nperf";
   function adBannerHtml() {
     /* Variantes responsives (audit 2026-12-05) : le visuel d'origine est un
        2 560 × 960 de 247 Ko affiché sur ~1 100 px de large — premier poste
@@ -15062,9 +15068,9 @@ const App = (() => {
                title="Yas — élu meilleur réseau mobile de Madagascar (yas.mg)">
               <picture>
                 <source type="image/avif" sizes="(max-width: 640px) 92vw, 1100px"
-                        srcset="${AD_VISUEL}-800.avif 800w, ${AD_VISUEL}-1200.avif 1200w">
+                        srcset="${AD_VISUEL_VAR}-800.avif 800w, ${AD_VISUEL_VAR}-1200.avif 1200w">
                 <source type="image/webp" sizes="(max-width: 640px) 92vw, 1100px"
-                        srcset="${AD_VISUEL}-800.webp 800w, ${AD_VISUEL}-1200.webp 1200w">
+                        srcset="${AD_VISUEL_VAR}-800.webp 800w, ${AD_VISUEL_VAR}-1200.webp 1200w">
                 <img class="pf3-ad-img" src="${AD_VISUEL}.webp" width="2560" height="960"
                      decoding="async"
                      alt="Yas, élu meilleur réseau mobile de Madagascar avec le trophée nPerf 2025 — www.yas.mg"

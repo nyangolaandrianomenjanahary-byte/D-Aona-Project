@@ -6,8 +6,11 @@
      · supabase/schema.sql                 — schéma complet, idempotent,
                                              exécuté au démarrage par le
                                              mode serverless (api/_lib/db.js) ;
-     · supabase/migrations/0001_initial.sql — schéma versionné, appliqué par
+     · supabase/migrations/*.sql            — schéma versionné, appliqué par
                                              `supabase db push` (mode recommandé).
+                                             Le schéma effectif est la somme de
+                                             0001 (base générée) et des migrations
+                                             additives 0005/0006 (dépôts, OAuth).
 
    Deux descriptions de la même chose finissent toujours par diverger, et
    c'est le déploiement qui le découvre. Ce script compare les INVENTAIRES
@@ -22,7 +25,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const ROOT = path.join(__dirname, "..");
-const A = path.join(ROOT, "supabase", "migrations", "0001_initial.sql");
+const MIGRATIONS_DIR = path.join(ROOT, "supabase", "migrations");
 const B = path.join(ROOT, "supabase", "schema.sql");
 
 /* Mots qui ouvrent une contrainte et non une colonne. */
@@ -83,7 +86,25 @@ function parse(file) {
   return tables;
 }
 
-const ma = parse(A);
+/* Le schéma des migrations est CUMULATIF : 0001 est la base générée depuis
+   SQLite, puis 0005_deposit_requests et 0006_oauth_identities ajoutent les
+   tables métier apparues après sa génération. Comparer 0001 seul à schema.sql
+   signalait donc à tort ces deux tables comme divergentes. On lit toutes les
+   migrations versionnées dans l'ordre, et on ne garde que les `create table`
+   (les RLS/ALTER des migrations suivantes ne changent pas l'inventaire commun). */
+const migrationFiles = fs.readdirSync(MIGRATIONS_DIR)
+  .filter((f) => /^\d+.*\.sql$/i.test(f))
+  .sort()
+  .map((f) => path.join(MIGRATIONS_DIR, f));
+const ma = new Map();
+for (const file of migrationFiles) {
+  for (const [name, cols] of parse(file)) {
+    if (!ma.has(name)) { ma.set(name, cols); continue; }
+    /* `create table if not exists` peut être rejoué par une migration
+       additive : on fusionne les colonnes sans perdre celles de la base. */
+    ma.set(name, [...new Set([...ma.get(name), ...cols])]);
+  }
+}
 const mb = parse(B);
 
 const label = (p) => path.relative(ROOT, p).replace(/\\/g, "/");
@@ -93,7 +114,7 @@ const fail = (msg) => { fails++; console.log("  ECHEC  " + msg); };
 const ok = (msg) => console.log("  OK     " + msg);
 const note = (msg) => console.log("  NOTE   " + msg);
 
-console.log("A = " + label(A) + "  (" + ma.size + " tables)");
+console.log("A = " + label(MIGRATIONS_DIR) + "/*.sql  (" + ma.size + " tables)");
 console.log("B = " + label(B) + "  (" + mb.size + " tables)\n");
 
 console.log("=== 1. Tables ===");
@@ -101,7 +122,7 @@ for (const t of [...ma.keys()].sort()) if (!mb.has(t)) fail("table « " + t + " 
 for (const t of [...mb.keys()].sort()) {
   if (ma.has(t)) continue;
   if (MODE_B_ONLY_TABLES.has(t)) { note("table « " + t + " » — mode B seulement : " + MODE_B_ONLY_TABLES.get(t)); continue; }
-  fail("table « " + t + " » absente de A (" + label(A) + ") et non déclarée mode B");
+  fail("table « " + t + " » absente des migrations (" + label(MIGRATIONS_DIR) + ") et non déclarée mode B");
 }
 /* Liste périmée : un objet déclaré mode B qui n'existe plus dans B. */
 for (const t of MODE_B_ONLY_TABLES.keys()) if (!mb.has(t)) fail("liste mode B périmée : « " + t + " » n'existe plus dans " + label(B));

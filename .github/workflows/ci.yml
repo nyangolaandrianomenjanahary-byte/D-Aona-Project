@@ -66,7 +66,16 @@ jobs:
       - name: config.js généré et syntaxe des scripts
         run: |
           node scripts/gen-web-config.js
-          for f in apps/web/config.js apps/web/variant-match.js apps/web/games/fanorona-board.js; do
+          node scripts/check-web-syntax.js
+          for f in \
+            apps/web/config.js \
+            apps/web/games/fanorona-board.js \
+            apps/web/games/fanorona-anim.js \
+            apps/web/games/fanorona-rules.js \
+            apps/web/games/fanoron-dimy/*.js \
+            apps/web/games/fanoron-telo/*.js \
+            apps/web/admin/*.js; do
+            case "$f" in */test.js|*.test.js) continue;; esac
             node --check "$f"
           done
           grep -q "window.DAONA_CONFIG" apps/web/config.js

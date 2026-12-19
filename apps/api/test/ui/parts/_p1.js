@@ -52,6 +52,13 @@ function startServer(dbPath) {
       ...process.env,
       D_AONA_PORT: String(PORT),
       D_AONA_DB_PATH: dbPath,
+      /* Les dépôts sont désormais des demandes instruites par la finance. La
+         campagne UI vérifie le parcours de crédit (solde, retrait, historique),
+         pas la politique de preuve de paiement : on active donc le même
+         auto-confirm de test que `test_scenarios.js`. Sans ce drapeau, S7
+         échoue sur le crédit et laisse un modal ouvert qui fait cascader S8,
+         S12 et S13. */
+      D_AONA_DEPOSIT_AUTOCONFIRM: "1",
       /* Le quota d'authentification n'est PAS ce que ces scénarios mesurent
          (test_auth.js s'en charge, sur le serveur réel). Une campagne qui inscrit
          une dizaine de comptes depuis la même IP finissait par se limiter

@@ -60,7 +60,7 @@ matchmaking, variantes, structure, et les moteurs Telo et Dimy. Elles travaillen
 sur une **copie jetable** de la base, jamais sur les données réelles.
 
 ```bash
-cd apps/api && node test_ui_scenarios.js    # campagne navigateur (135 vérifications)
+cd apps/api && node test_ui_scenarios.js    # campagne navigateur (146 vérifications)
 ```
 
 ---

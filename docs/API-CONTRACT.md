@@ -5,7 +5,7 @@
 > `node scripts/gen-api-contract.js` puis commit. La colonne « Ligne » renvoie
 > au code réel, qui reste la seule autorité sur les charges utiles.
 
-Inventaire au 2026-12-05 : **44 routes REST** et **39 types de messages WebSocket**.
+Inventaire au 2026-12-19 : **44 routes REST** et **39 types de messages WebSocket**.
 
 ## 1. Règles générales
 
@@ -26,7 +26,7 @@ celles qui précèdent l'authentification (inscription, disponibilité, santé).
 
 | Méthode | Chemin | Auth | Ligne |
 |---|---|---|---|
-| `OPTIONS` | `/api/*` | jeton | 2187 |
+| `OPTIONS` | `/api/*` | jeton | 2180 |
 | `GET` | `/api/admin` | jeton | 355 |
 | `GET` | `/api/admin/*` | jeton | 355 |
 | `GET` | `/api/ads/active` | public | 322 |
@@ -41,7 +41,7 @@ celles qui précèdent l'authentification (inscription, disponibilité, santé).
 | `GET` | `/api/chat/contacts` | jeton | 668 |
 | `GET` | `/api/config` | public | 334 |
 | `POST` | `/api/deposit` | jeton | 898 |
-| `GET` | `/api/deposit/my` | jeton | 926 |
+| `GET` | `/api/deposit/my` | jeton | 919 |
 | `GET` | `/api/friends` | jeton | 686 |
 | `POST` | `/api/friends` | jeton | 747 |
 | `DELETE` | `/api/friends/*` | jeton | 762 |
@@ -53,23 +53,23 @@ celles qui précèdent l'authentification (inscription, disponibilité, santé).
 | `POST` | `/api/kyc/submit` | jeton | 882 |
 | `POST` | `/api/kyc/verify` | jeton | 876 |
 | `GET` | `/api/leaderboard` | public | 433 |
-| `GET` | `/api/notifications` | jeton | 949 |
-| `POST` | `/api/notifications/read-all` | jeton | 964 |
+| `GET` | `/api/notifications` | jeton | 942 |
+| `POST` | `/api/notifications/read-all` | jeton | 957 |
 | `POST` | `/api/pion/style` | jeton | 541 |
 | `GET` | `/api/skins` | jeton | 515 |
 | `POST` | `/api/skins/buy` | jeton | 585 |
 | `POST` | `/api/skins/equip` | jeton | 609 |
 | `GET` | `/api/tournaments` | public | 396 |
 | `POST` | `/api/tournaments/join` | jeton | 400 |
-| `GET` | `/api/tournaments/my` | jeton | 972 |
+| `GET` | `/api/tournaments/my` | jeton | 965 |
 | `GET` | `/api/transactions` | jeton | 634 |
 | `GET` | `/api/transactions/export` | jeton | 649 |
 | `GET` | `/api/user` | jeton | 389 |
 | `POST` | `/api/user/avatar` | jeton | 437 |
 | `POST` | `/api/user/profile` | jeton | 466 |
 | `GET` | `/api/users/search` | jeton | 771 |
-| `POST` | `/api/withdraw` | jeton | 933 |
-| `OPTIONS` | `/healthz` | jeton | 2178 |
+| `POST` | `/api/withdraw` | jeton | 926 |
+| `OPTIONS` | `/healthz` | jeton | 2171 |
 
 ## 3. Messages WebSocket (`/ws`)
 

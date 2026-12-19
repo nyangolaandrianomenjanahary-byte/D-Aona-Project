@@ -33,7 +33,8 @@ async function s2_nav(browser) {
      Retour terrain n° 4 — carrousel publicitaire de l'Accueil
      =========================================================================
      Ce qui est vérifié ici est l'exigence telle qu'elle est écrite : le contenu
-     vient d'une liste CONFIGURABLE (on relit le fichier servi et on le compare au
+     vient d'une liste CONFIGURABLE (on relit la source servie par
+     `/api/ads/active`, avec le fichier `pubs.json` en repli, et on la compare au
      DOM), il défile tout seul, il se met en pause au survol, les points y mènent,
      le glissement horizontal change de bannière, et chaque bannière ouvre son lien
      dans un NOUVEL onglet. Les FLÈCHES sont vérifiées à part : visibles seulement au
@@ -41,8 +42,20 @@ async function s2_nav(browser) {
   await step("l'Accueil porte le carrousel publicitaire configuré (n° 4)", async () => {
     await goScreen(A.page, "home");
     await sleep(1400);
-    const conf = await (await fetch(BASE + "/assets/ad/pubs.json")).json();
-    const attendues = await A.page.evaluate((pubs) => window.App.pubsActives(pubs).map((p) => p.image), conf.pubs || []);
+    /* La table `ads` du back-office est la source de vérité ; le fichier
+       statique n'est que le repli si l'API ne répond pas un tableau. Une
+       réponse `{ pubs: [] }` est valide (campagne arrêtée) et ne doit pas
+       retomber sur le fichier, exactement comme dans `chargerPublis()`. */
+    let pubs;
+    try {
+      const api = await (await fetch(BASE + "/api/ads/active")).json();
+      if (api && Array.isArray(api.pubs)) pubs = api.pubs;
+    } catch (e) { /* repli ci-dessous */ }
+    if (!Array.isArray(pubs)) {
+      const conf = await (await fetch(BASE + "/assets/ad/pubs.json")).json();
+      pubs = (conf && conf.pubs) || [];
+    }
+    const attendues = await A.page.evaluate((pubs) => window.App.pubsActives(pubs).map((p) => p.image), pubs);
     const vu = await A.page.evaluate(() => {
       const car = document.getElementById("ad-car");
       if (!car) return null;
