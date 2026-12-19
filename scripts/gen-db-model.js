@@ -160,7 +160,11 @@ for (const t of ordered) {
   const fksOfTable = FK_OK.filter((f) => f[0] === t && !isDeferred(f));
 
   w(`-- ${domainOf(t)} — ${describe(t)}`);
-  w(`create table ${t} (`);
+  /* `if not exists` : une base Supabase de prévisualisation peut être clonée
+     avec le schéma de production déjà présent mais sans historique de
+     migrations (le « Supabase Preview » échouait sur `admin_games already
+     exists`). Le chemin neuf garde exactement les mêmes objets. */
+  w(`create table if not exists ${t} (`);
   const colDefs = [];
   for (const c of meta.columns) {
     if (singleIntId && c.name === "id") {
@@ -186,7 +190,11 @@ w("-- ---------- Contraintes différées (cycle de dépendance) ----------");
 w("-- `users` et `friend_requests` se référencent mutuellement : ces contraintes");
 w("-- ne peuvent pas vivre dans le CREATE TABLE, elles arrivent après.");
 for (const [t, from, refTable, refCol, onDelete] of deferredFks) {
-  w(`alter table ${t} add constraint fk_${t}_${from} foreign key (${from}) references ${refTable} (${refCol}) on delete ${onDelete};`);
+  w(`do $$ begin`);
+  w(`  if not exists (select 1 from pg_constraint where conname = 'fk_${t}_${from}' and conrelid = '${t}'::regclass) then`);
+  w(`    alter table ${t} add constraint fk_${t}_${from} foreign key (${from}) references ${refTable} (${refCol}) on delete ${onDelete};`);
+  w(`  end if;`);
+  w(`end $$;`);
 }
 w();
 
@@ -196,7 +204,7 @@ for (const t of ordered) {
     if (ix.origin === "pk") continue;
     if (!ix.cols.length) continue;
     const unique = ix.unique ? "unique " : "";
-    w(`create ${unique}index ${ix.name} on ${t} (${ix.cols.join(", ")});`);
+    w(`create ${unique}index if not exists ${ix.name} on ${t} (${ix.cols.join(", ")});`);
   }
 }
 w();
@@ -208,7 +216,7 @@ const existing = new Set();
 for (const t of ordered) for (const ix of tableMeta[t].indexes) if (ix.cols[0]) existing.add(t + "." + ix.cols[0]);
 for (const [t, from] of FK_OK) {
   if (existing.has(t + "." + from)) continue;
-  w(`create index ix_${t}_${from} on ${t} (${from});`);
+  w(`create index if not exists ix_${t}_${from} on ${t} (${from});`);
 }
 w();
 

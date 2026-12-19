@@ -15,7 +15,7 @@
 begin;
 
 -- Administration — Fiche des plateaux exposés par l'administration.
-create table admin_games (
+create table if not exists admin_games (
   slug text,
   name text not null,
   variant text,
@@ -31,7 +31,7 @@ create table admin_games (
 );
 
 -- Administration — Modules du back-office et leur interrupteur global.
-create table admin_modules (
+create table if not exists admin_modules (
   id text,
   enabled boolean default true not null,
   updated_at timestamptz,
@@ -40,7 +40,7 @@ create table admin_modules (
 );
 
 -- Administration — Rôles d'administration (super_admin, admin, observer…).
-create table admin_roles (
+create table if not exists admin_roles (
   id text,
   label text not null,
   description text,
@@ -49,7 +49,7 @@ create table admin_roles (
 );
 
 -- Administration — Matrice rôle × module × action (le droit effectif).
-create table admin_grants (
+create table if not exists admin_grants (
   role_id text not null,
   module text not null,
   action text not null,
@@ -60,7 +60,7 @@ create table admin_grants (
 );
 
 -- Contenu — Bannières publicitaires du carrousel (actif, période, ordre).
-create table ads (
+create table if not exists ads (
   id bigint generated always as identity primary key,
   slug text not null,
   titre text not null,
@@ -77,7 +77,7 @@ create table ads (
 );
 
 -- Identité & accès — Journal d'authentification : connexions, échecs, révocations.
-create table auth_audit_log (
+create table if not exists auth_audit_log (
   id bigint generated always as identity primary key,
   at timestamptz default now() not null,
   event text not null,
@@ -90,7 +90,7 @@ create table auth_audit_log (
 );
 
 -- Classement — Paliers de classement (nom, icône, rang min/max).
-create table badges (
+create table if not exists badges (
   name text,
   icon text,
   color text,
@@ -101,7 +101,7 @@ create table badges (
 );
 
 -- Administration — Réglages globaux clé/valeur (inscriptions ouvertes, etc.).
-create table platform_settings (
+create table if not exists platform_settings (
   key text,
   value text not null,
   updated_at timestamptz,
@@ -109,7 +109,7 @@ create table platform_settings (
 );
 
 -- Tournois — Tournoi : format, droits d'entrée, horaires de matchs.
-create table tournaments (
+create table if not exists tournaments (
   id bigint generated always as identity primary key,
   name text not null,
   game text,
@@ -127,7 +127,7 @@ create table tournaments (
 );
 
 -- Économie — Grand livre du portefeuille : chaque mouvement d'ariary, avec son état.
-create table transactions (
+create table if not exists transactions (
   id bigint generated always as identity primary key,
   user_id bigint not null,
   dir text,
@@ -139,7 +139,7 @@ create table transactions (
 );
 
 -- Administration — Qui détient quel rôle, et depuis quand.
-create table admin_assignments (
+create table if not exists admin_assignments (
   user_id bigint not null,
   role_id text not null,
   granted_by bigint,
@@ -149,7 +149,7 @@ create table admin_assignments (
 );
 
 -- Administration — Journal des actions sensibles du back-office.
-create table admin_audit (
+create table if not exists admin_audit (
   id bigint generated always as identity primary key,
   at timestamptz default now() not null,
   actor_id bigint,
@@ -161,7 +161,7 @@ create table admin_audit (
 );
 
 -- Identité & accès — Empreinte Argon2id, verrouillage progressif par échecs. Remplacé par Supabase Auth (lot L7).
-create table auth_credentials (
+create table if not exists auth_credentials (
   user_id bigint,
   password_hash text not null,
   algo text default 'argon2id' not null,
@@ -175,7 +175,7 @@ create table auth_credentials (
 );
 
 -- Jeu — Défi d'un joueur à un autre, avec mise et échéance.
-create table challenges (
+create table if not exists challenges (
   id text,
   from_id bigint not null,
   to_id bigint not null,
@@ -189,7 +189,7 @@ create table challenges (
 );
 
 -- Social — Messages privés entre deux joueurs.
-create table chat_messages (
+create table if not exists chat_messages (
   id bigint generated always as identity primary key,
   from_user_id bigint not null,
   to_user_id bigint not null,
@@ -198,7 +198,7 @@ create table chat_messages (
 );
 
 -- Économie — Litiges ouverts sur une partie, avec issue et résolution.
-create table disputes (
+create table if not exists disputes (
   id bigint generated always as identity primary key,
   match_id bigint not null,
   user_id bigint,
@@ -213,7 +213,7 @@ create table disputes (
 );
 
 -- Personnalisation — Skins équipés (plateau, pions clairs, pions sombres).
-create table equipped_skins (
+create table if not exists equipped_skins (
   user_id bigint,
   pions_light text,
   pions_dark text,
@@ -223,7 +223,7 @@ create table equipped_skins (
 );
 
 -- Social — Demandes d'ami en attente / acceptées.
-create table friend_requests (
+create table if not exists friend_requests (
   id bigint generated always as identity primary key,
   from_id bigint not null,
   to_id bigint not null,
@@ -233,7 +233,7 @@ create table friend_requests (
 );
 
 -- Identité & accès — Compte joueur : profil public, Elo, solde, état KYC.
-create table users (
+create table if not exists users (
   id bigint generated always as identity primary key,
   pseudo text not null,
   password_hash text,
@@ -262,7 +262,7 @@ create table users (
 );
 
 -- Social — Relations d'amitié (deux lignes par paire, une par sens).
-create table friends (
+create table if not exists friends (
   user_id bigint not null,
   friend_id bigint not null,
   created_at timestamptz default now(),
@@ -272,7 +272,7 @@ create table friends (
 );
 
 -- Jeu — Historique des parties terminées : camps, Elo avant/après, motif.
-create table games (
+create table if not exists games (
   id bigint generated always as identity primary key,
   player1_id bigint not null,
   player2_id bigint not null,
@@ -297,7 +297,7 @@ create table games (
 );
 
 -- Jeu — Instantané sérialisé d'une partie en cours (reprise après redémarrage).
-create table game_sessions (
+create table if not exists game_sessions (
   id text,
   player1_id bigint not null,
   player2_id bigint not null,
@@ -320,7 +320,7 @@ create table game_sessions (
 );
 
 -- Conformité — Dossiers d'identité (recto/verso/visage). DONNÉES PERSONNELLES SENSIBLES : chemins privés, jamais servis en statique.
-create table kyc_cases (
+create table if not exists kyc_cases (
   id bigint generated always as identity primary key,
   user_id bigint not null,
   status text default 'pending' not null,
@@ -349,7 +349,7 @@ create table kyc_cases (
 );
 
 -- Social — Notifications persistantes d'un compte.
-create table notifications (
+create table if not exists notifications (
   id bigint generated always as identity primary key,
   user_id bigint not null,
   type text not null,
@@ -360,7 +360,7 @@ create table notifications (
 );
 
 -- Personnalisation — Apparence du pion par camp (couleur, motif, forme).
-create table pion_style (
+create table if not exists pion_style (
   user_id bigint not null,
   camp text not null,
   color text not null,
@@ -371,7 +371,7 @@ create table pion_style (
 );
 
 -- Identité & accès — Jetons de session opaques, stockés HACHÉS (jamais en clair). Remplacé par les JWT Supabase (lot L7).
-create table sessions (
+create table if not exists sessions (
   id text,
   user_id bigint not null,
   token_hash text not null,
@@ -387,7 +387,7 @@ create table sessions (
 );
 
 -- Tournois — Bracket d'élimination directe : rounds, confirmations, forfaits.
-create table tournament_matches (
+create table if not exists tournament_matches (
   id bigint generated always as identity primary key,
   tournament_id bigint not null,
   round bigint not null,
@@ -412,7 +412,7 @@ create table tournament_matches (
 );
 
 -- Tournois — Inscriptions d'un joueur à un tournoi.
-create table tournament_registrations (
+create table if not exists tournament_registrations (
   tournament_id bigint not null,
   user_id bigint not null,
   registered_at timestamptz default now(),
@@ -422,7 +422,7 @@ create table tournament_registrations (
 );
 
 -- Administration — Sanctions appliquées à un compte (avertissement, suspension).
-create table user_sanctions (
+create table if not exists user_sanctions (
   id bigint generated always as identity primary key,
   user_id bigint not null,
   kind text not null,
@@ -435,7 +435,7 @@ create table user_sanctions (
 );
 
 -- Personnalisation — Skins possédés par un joueur.
-create table user_skins (
+create table if not exists user_skins (
   user_id bigint not null,
   skin_id text not null,
   acquired_at timestamptz default now(),
@@ -444,7 +444,7 @@ create table user_skins (
 );
 
 -- Économie — Demandes de retrait instruites par le back-office.
-create table withdrawals (
+create table if not exists withdrawals (
   id bigint generated always as identity primary key,
   user_id bigint not null,
   amount bigint not null,
@@ -466,88 +466,144 @@ create table withdrawals (
 -- ---------- Contraintes différées (cycle de dépendance) ----------
 -- `users` et `friend_requests` se référencent mutuellement : ces contraintes
 -- ne peuvent pas vivre dans le CREATE TABLE, elles arrivent après.
-alter table admin_assignments add constraint fk_admin_assignments_user_id foreign key (user_id) references users (id) on delete CASCADE;
-alter table admin_assignments add constraint fk_admin_assignments_granted_by foreign key (granted_by) references users (id) on delete SET NULL;
-alter table admin_audit add constraint fk_admin_audit_actor_id foreign key (actor_id) references users (id) on delete SET NULL;
-alter table auth_credentials add constraint fk_auth_credentials_user_id foreign key (user_id) references users (id) on delete CASCADE;
-alter table challenges add constraint fk_challenges_from_id foreign key (from_id) references users (id) on delete CASCADE;
-alter table challenges add constraint fk_challenges_to_id foreign key (to_id) references users (id) on delete CASCADE;
-alter table chat_messages add constraint fk_chat_messages_from_user_id foreign key (from_user_id) references users (id) on delete CASCADE;
-alter table chat_messages add constraint fk_chat_messages_to_user_id foreign key (to_user_id) references users (id) on delete CASCADE;
-alter table disputes add constraint fk_disputes_match_id foreign key (match_id) references games (id) on delete CASCADE;
-alter table disputes add constraint fk_disputes_user_id foreign key (user_id) references users (id) on delete SET NULL;
-alter table disputes add constraint fk_disputes_resolved_by foreign key (resolved_by) references users (id) on delete SET NULL;
-alter table equipped_skins add constraint fk_equipped_skins_user_id foreign key (user_id) references users (id) on delete CASCADE;
-alter table friend_requests add constraint fk_friend_requests_from_id foreign key (from_id) references users (id) on delete CASCADE;
-alter table friend_requests add constraint fk_friend_requests_to_id foreign key (to_id) references users (id) on delete CASCADE;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'fk_admin_assignments_user_id' and conrelid = 'admin_assignments'::regclass) then
+    alter table admin_assignments add constraint fk_admin_assignments_user_id foreign key (user_id) references users (id) on delete CASCADE;
+  end if;
+end $$;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'fk_admin_assignments_granted_by' and conrelid = 'admin_assignments'::regclass) then
+    alter table admin_assignments add constraint fk_admin_assignments_granted_by foreign key (granted_by) references users (id) on delete SET NULL;
+  end if;
+end $$;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'fk_admin_audit_actor_id' and conrelid = 'admin_audit'::regclass) then
+    alter table admin_audit add constraint fk_admin_audit_actor_id foreign key (actor_id) references users (id) on delete SET NULL;
+  end if;
+end $$;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'fk_auth_credentials_user_id' and conrelid = 'auth_credentials'::regclass) then
+    alter table auth_credentials add constraint fk_auth_credentials_user_id foreign key (user_id) references users (id) on delete CASCADE;
+  end if;
+end $$;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'fk_challenges_from_id' and conrelid = 'challenges'::regclass) then
+    alter table challenges add constraint fk_challenges_from_id foreign key (from_id) references users (id) on delete CASCADE;
+  end if;
+end $$;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'fk_challenges_to_id' and conrelid = 'challenges'::regclass) then
+    alter table challenges add constraint fk_challenges_to_id foreign key (to_id) references users (id) on delete CASCADE;
+  end if;
+end $$;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'fk_chat_messages_from_user_id' and conrelid = 'chat_messages'::regclass) then
+    alter table chat_messages add constraint fk_chat_messages_from_user_id foreign key (from_user_id) references users (id) on delete CASCADE;
+  end if;
+end $$;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'fk_chat_messages_to_user_id' and conrelid = 'chat_messages'::regclass) then
+    alter table chat_messages add constraint fk_chat_messages_to_user_id foreign key (to_user_id) references users (id) on delete CASCADE;
+  end if;
+end $$;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'fk_disputes_match_id' and conrelid = 'disputes'::regclass) then
+    alter table disputes add constraint fk_disputes_match_id foreign key (match_id) references games (id) on delete CASCADE;
+  end if;
+end $$;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'fk_disputes_user_id' and conrelid = 'disputes'::regclass) then
+    alter table disputes add constraint fk_disputes_user_id foreign key (user_id) references users (id) on delete SET NULL;
+  end if;
+end $$;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'fk_disputes_resolved_by' and conrelid = 'disputes'::regclass) then
+    alter table disputes add constraint fk_disputes_resolved_by foreign key (resolved_by) references users (id) on delete SET NULL;
+  end if;
+end $$;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'fk_equipped_skins_user_id' and conrelid = 'equipped_skins'::regclass) then
+    alter table equipped_skins add constraint fk_equipped_skins_user_id foreign key (user_id) references users (id) on delete CASCADE;
+  end if;
+end $$;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'fk_friend_requests_from_id' and conrelid = 'friend_requests'::regclass) then
+    alter table friend_requests add constraint fk_friend_requests_from_id foreign key (from_id) references users (id) on delete CASCADE;
+  end if;
+end $$;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'fk_friend_requests_to_id' and conrelid = 'friend_requests'::regclass) then
+    alter table friend_requests add constraint fk_friend_requests_to_id foreign key (to_id) references users (id) on delete CASCADE;
+  end if;
+end $$;
 
 -- ---------- Index déclarés par le schéma SQLite ----------
-create index idx_admin_games_status on admin_games (status, name);
-create index idx_admin_grants_role on admin_grants (role_id, module);
-create index idx_ads_position on ads (position, actif, ordre);
-create unique index sqlite_autoindex_ads_1 on ads (slug);
-create index idx_authaudit_event on auth_audit_log (event, at);
-create index idx_authaudit_user on auth_audit_log (user_id, at);
-create index idx_authaudit_at on auth_audit_log (at);
-create unique index idx_badges_range on badges (min_rank, max_rank);
-create index idx_admin_assignments_role on admin_assignments (role_id);
-create index idx_admin_audit_actor on admin_audit (actor_id);
-create index idx_admin_audit_at on admin_audit (at);
-create index idx_authcreds_locked on auth_credentials (locked_until);
-create index idx_challenges_from on challenges (from_id);
-create index idx_challenges_to on challenges (to_id);
-create index idx_challenges_status_expires on challenges (status, expires_at);
-create index idx_chat_to_from on chat_messages (to_user_id, from_user_id, created_at);
-create index idx_chat_users on chat_messages (from_user_id, to_user_id);
-create index idx_disputes_match on disputes (match_id);
-create index idx_disputes_status on disputes (status, created_at);
-create index idx_freq_to on friend_requests (to_id, status);
-create unique index sqlite_autoindex_friend_requests_1 on friend_requests (from_id, to_id);
-create unique index idx_users_email_unique on users (email);
-create unique index idx_users_phone_unique on users (phone);
-create unique index sqlite_autoindex_users_1 on users (pseudo);
-create index idx_friends_user on friends (user_id);
-create index idx_games_p2_created on games (player2_id, created_at);
-create index idx_games_p1_created on games (player1_id, created_at);
-create unique index idx_kyc_one_pending on kyc_cases (user_id);
-create index idx_kyc_status on kyc_cases (status, submitted_at);
-create index idx_kyc_user on kyc_cases (user_id, submitted_at);
-create index idx_notif_user on notifications (user_id, read, created_at);
-create index idx_sessions_expires on sessions (expires_at);
-create index idx_sessions_user on sessions (user_id);
-create unique index sqlite_autoindex_sessions_2 on sessions (token_hash);
-create index idx_tm_tournament on tournament_matches (tournament_id, round, slot);
-create unique index sqlite_autoindex_tournament_matches_1 on tournament_matches (tournament_id, round, slot);
-create index idx_sanctions_kind on user_sanctions (kind, created_at);
-create index idx_sanctions_user on user_sanctions (user_id, id);
-create index idx_withdrawals_user on withdrawals (user_id, status);
-create index idx_withdrawals_status on withdrawals (status, created_at);
+create index if not exists idx_admin_games_status on admin_games (status, name);
+create index if not exists idx_admin_grants_role on admin_grants (role_id, module);
+create index if not exists idx_ads_position on ads (position, actif, ordre);
+create unique index if not exists sqlite_autoindex_ads_1 on ads (slug);
+create index if not exists idx_authaudit_event on auth_audit_log (event, at);
+create index if not exists idx_authaudit_user on auth_audit_log (user_id, at);
+create index if not exists idx_authaudit_at on auth_audit_log (at);
+create unique index if not exists idx_badges_range on badges (min_rank, max_rank);
+create index if not exists idx_admin_assignments_role on admin_assignments (role_id);
+create index if not exists idx_admin_audit_actor on admin_audit (actor_id);
+create index if not exists idx_admin_audit_at on admin_audit (at);
+create index if not exists idx_authcreds_locked on auth_credentials (locked_until);
+create index if not exists idx_challenges_from on challenges (from_id);
+create index if not exists idx_challenges_to on challenges (to_id);
+create index if not exists idx_challenges_status_expires on challenges (status, expires_at);
+create index if not exists idx_chat_to_from on chat_messages (to_user_id, from_user_id, created_at);
+create index if not exists idx_chat_users on chat_messages (from_user_id, to_user_id);
+create index if not exists idx_disputes_match on disputes (match_id);
+create index if not exists idx_disputes_status on disputes (status, created_at);
+create index if not exists idx_freq_to on friend_requests (to_id, status);
+create unique index if not exists sqlite_autoindex_friend_requests_1 on friend_requests (from_id, to_id);
+create unique index if not exists idx_users_email_unique on users (email);
+create unique index if not exists idx_users_phone_unique on users (phone);
+create unique index if not exists sqlite_autoindex_users_1 on users (pseudo);
+create index if not exists idx_friends_user on friends (user_id);
+create index if not exists idx_games_p2_created on games (player2_id, created_at);
+create index if not exists idx_games_p1_created on games (player1_id, created_at);
+create unique index if not exists idx_kyc_one_pending on kyc_cases (user_id);
+create index if not exists idx_kyc_status on kyc_cases (status, submitted_at);
+create index if not exists idx_kyc_user on kyc_cases (user_id, submitted_at);
+create index if not exists idx_notif_user on notifications (user_id, read, created_at);
+create index if not exists idx_sessions_expires on sessions (expires_at);
+create index if not exists idx_sessions_user on sessions (user_id);
+create unique index if not exists sqlite_autoindex_sessions_2 on sessions (token_hash);
+create index if not exists idx_tm_tournament on tournament_matches (tournament_id, round, slot);
+create unique index if not exists sqlite_autoindex_tournament_matches_1 on tournament_matches (tournament_id, round, slot);
+create index if not exists idx_sanctions_kind on user_sanctions (kind, created_at);
+create index if not exists idx_sanctions_user on user_sanctions (user_id, id);
+create index if not exists idx_withdrawals_user on withdrawals (user_id, status);
+create index if not exists idx_withdrawals_status on withdrawals (status, created_at);
 
 -- ---------- Index des clés étrangères ----------
 -- Postgres n'indexe PAS les clés étrangères : sans ces index, chaque
 -- suppression de compte balaie la table enfant entière.
-create index ix_auth_credentials_user_id on auth_credentials (user_id);
-create index ix_equipped_skins_user_id on equipped_skins (user_id);
-create index ix_friends_friend_id on friends (friend_id);
-create index ix_user_sanctions_actor_id on user_sanctions (actor_id);
-create index ix_withdrawals_reviewed_by on withdrawals (reviewed_by);
-create index ix_withdrawals_paid_by on withdrawals (paid_by);
-create index ix_kyc_cases_reviewer_id on kyc_cases (reviewer_id);
-create index ix_games_winner_id on games (winner_id);
-create index ix_game_sessions_player1_id on game_sessions (player1_id);
-create index ix_game_sessions_player2_id on game_sessions (player2_id);
-create index ix_game_sessions_winner_id on game_sessions (winner_id);
-create index ix_game_sessions_game_record_id on game_sessions (game_record_id);
-create index ix_disputes_user_id on disputes (user_id);
-create index ix_disputes_resolved_by on disputes (resolved_by);
-create index ix_admin_assignments_granted_by on admin_assignments (granted_by);
-create index ix_admin_grants_module on admin_grants (module);
-create index ix_tournament_registrations_user_id on tournament_registrations (user_id);
-create index ix_tournament_matches_p1_id on tournament_matches (p1_id);
-create index ix_tournament_matches_p2_id on tournament_matches (p2_id);
-create index ix_tournament_matches_winner_id on tournament_matches (winner_id);
-create index ix_tournament_matches_next_match_id on tournament_matches (next_match_id);
-create index ix_users_friends_seen_request_id on users (friends_seen_request_id);
+create index if not exists ix_auth_credentials_user_id on auth_credentials (user_id);
+create index if not exists ix_equipped_skins_user_id on equipped_skins (user_id);
+create index if not exists ix_friends_friend_id on friends (friend_id);
+create index if not exists ix_user_sanctions_actor_id on user_sanctions (actor_id);
+create index if not exists ix_withdrawals_reviewed_by on withdrawals (reviewed_by);
+create index if not exists ix_withdrawals_paid_by on withdrawals (paid_by);
+create index if not exists ix_kyc_cases_reviewer_id on kyc_cases (reviewer_id);
+create index if not exists ix_games_winner_id on games (winner_id);
+create index if not exists ix_game_sessions_player1_id on game_sessions (player1_id);
+create index if not exists ix_game_sessions_player2_id on game_sessions (player2_id);
+create index if not exists ix_game_sessions_winner_id on game_sessions (winner_id);
+create index if not exists ix_game_sessions_game_record_id on game_sessions (game_record_id);
+create index if not exists ix_disputes_user_id on disputes (user_id);
+create index if not exists ix_disputes_resolved_by on disputes (resolved_by);
+create index if not exists ix_admin_assignments_granted_by on admin_assignments (granted_by);
+create index if not exists ix_admin_grants_module on admin_grants (module);
+create index if not exists ix_tournament_registrations_user_id on tournament_registrations (user_id);
+create index if not exists ix_tournament_matches_p1_id on tournament_matches (p1_id);
+create index if not exists ix_tournament_matches_p2_id on tournament_matches (p2_id);
+create index if not exists ix_tournament_matches_winner_id on tournament_matches (winner_id);
+create index if not exists ix_tournament_matches_next_match_id on tournament_matches (next_match_id);
+create index if not exists ix_users_friends_seen_request_id on users (friends_seen_request_id);
 
 -- ---------- Commentaires (visibles dans le tableau de bord Supabase) ----------
 comment on table admin_games is 'Fiche des plateaux exposés par l''administration.';
