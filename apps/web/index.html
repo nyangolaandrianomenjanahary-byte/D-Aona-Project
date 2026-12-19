@@ -2634,7 +2634,7 @@ html[data-theme="night"] .wl-cal { box-shadow: 0 18px 48px rgba(0, 0, 0, .55); }
 .wl-tag { display: inline-flex; align-items: center; gap: 7px; min-height: 28px; padding: 0 9px; border: .5px solid var(--line); border-radius: var(--r-pill); background: var(--panel-2); color: var(--text); font-size: var(--fs-2); font-weight: 600; cursor: pointer; }
 .wl-tag:hover { border-color: var(--brand); color: var(--text-strong); }
 .wl-tablewrap { overflow-x: auto; }
-.wl-table { width: 100%; min-width: 660px; border-collapse: collapse; }
+.wl-table { width: 100%; min-width: 760px; border-collapse: collapse; table-layout: fixed; }
 .wl-table th { padding: var(--sp-2) 10px; text-align: left; font-size: var(--fs-1); letter-spacing: .8px; text-transform: uppercase; color: var(--muted); font-weight: 600; border-bottom: .5px solid var(--line); white-space: nowrap; }
 .wl-table th:first-child, .wl-table td:first-child { padding-left: 2px; }
 .wl-table th:last-child, .wl-table td:last-child { padding-right: 2px; }
@@ -5767,6 +5767,232 @@ html.kb-open .modal { padding-bottom: calc(var(--sp-4) + var(--kb-inset) * .1 + 
 /* iOS : le défilement des colonnes garde son élan, et le bas de chaque zone
    défilante respire au-dessus de la barre. */
 #friends-root, #notifications-root, #tournament-root, #admin-root { scroll-padding-bottom: var(--reserve-basse); }
+
+/* =========================================================================
+   SKELETON SHIMMER — chargement des pages (composant JS : `Skeleton`)
+   -------------------------------------------------------------------------
+   Un seul composant, les tokens du design system uniquement : les surfaces
+   `--panel-2` / `--panel-3`, les rayons, l'espacement et les durées existants.
+   Le thème jour et le thème nuit OLED suivent donc automatiquement, sans
+   aucune couleur en dur. Les squelettes de page réutilisent les grilles et
+   les classes de mise en page réelles (`.home-grid`, `.mt-split`,
+   `.rank-layout`, `.wallet-layout`, `.profile-layout`, `.skins-layout`…) afin
+   que le contenu prenne la place prévue, sans saut de mise en page.
+   ========================================================================= */
+.sr-only {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0);
+  white-space: nowrap; border: 0;
+}
+.skeleton {
+  display: block;
+  min-width: 0;
+  background-color: var(--panel-2);
+  background-image: linear-gradient(100deg, var(--panel-2) 18%, var(--panel-3) 46%, var(--panel-2) 74%);
+  background-size: 240% 100%;
+  background-repeat: no-repeat;
+  border-radius: var(--r-sm);
+  animation: skeleton-shimmer calc(var(--dur-4) * 4) var(--ease-in-out) infinite;
+}
+@keyframes skeleton-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -120% 0; }
+}
+.skeleton--text { height: calc(var(--fs-5) * .68); border-radius: var(--r-pill); }
+.skeleton--title { height: calc(var(--fs-7) * .82); border-radius: var(--r-sm); }
+.skeleton--image { width: 100%; aspect-ratio: 16 / 9; border-radius: var(--r-md); }
+.skeleton--button { width: 112px; height: 40px; border-radius: var(--r-sm); }
+.skeleton--avatar { width: 36px; height: 36px; border-radius: 50%; flex: none; }
+.skeleton--pill { width: 120px; height: 26px; border-radius: var(--r-pill); }
+.skeleton--rect { border-radius: var(--r-sm); }
+.sk-inline { display: inline-block; vertical-align: middle; }
+.sk-lines { display: grid; gap: var(--sp-2); min-width: 0; }
+.sk-row { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
+.sk-col { display: flex; flex-direction: column; gap: var(--sp-2); flex: 1 1 auto; min-width: 0; }
+.sk-grow { flex: 1 1 auto; min-width: 0; }
+.sk-end { margin-left: auto; flex: none; }
+.sk-card {
+  display: grid; gap: var(--sp-3); min-width: 0;
+  padding: var(--sp-4);
+  background: var(--panel);
+  border: .5px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-1), var(--edge-light);
+}
+.sk-card__body { display: grid; gap: var(--sp-2); min-width: 0; }
+.sk-card__actions { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
+
+/* --- Accueil : mêmes colonnes, mêmes blocs --------------------------------- */
+.sk-ad { width: 100%; aspect-ratio: 849 / 320; border-radius: var(--radius-card); border: .5px solid var(--line); }
+.sk-feed-item { min-height: calc(var(--sp-8) - var(--sp-1)); align-items: center; }
+.sk-feed-ic { width: 30px; height: 30px; border-radius: var(--r-sm); flex: none; }
+.sk-feed-main { flex: 1; min-width: 0; display: grid; gap: var(--sp-2); align-content: center; }
+.sk-season-pill { align-self: flex-start; width: 186px; max-width: 100%; height: 28px; margin-bottom: var(--sp-3); border-radius: var(--r-pill); }
+.sk-season .dash-profile { align-items: center; gap: 14px; }
+.sk-season .dash-info { flex: 1; min-width: 0; display: grid; gap: var(--sp-2); }
+.sk-season .dash-meta { margin-top: 0; }
+.sk-season .dash-stats { margin-top: auto; padding-top: var(--sp-4); }
+.sk-home-tn-card + .sk-home-tn-card { margin-top: var(--sp-2); }
+.sk-empty {
+  min-height: 142px; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: var(--sp-2);
+  border-style: dashed; text-align: center;
+}
+.sk-empty__ic { width: 30px; height: 30px; border-radius: 50%; }
+
+/* --- Match : lignes plateau + contacts + défis ----------------------------- */
+.sk-mt-row { min-height: calc(var(--sp-8) + var(--sp-1)); }
+.sk-mt-row .sk-feed-main { gap: 7px; }
+.sk-match-live-panel { min-height: 387px; }
+.sk-match-contacts-panel { min-height: 387px; }
+.sk-contact { align-items: center; }
+.sk-contact .who { flex: 1; min-width: 0; }
+.sk-defi-sent { align-items: center; }
+.sk-defi-sent .d-info { flex: 1; min-width: 0; display: grid; gap: var(--sp-2); }
+.sk-defi-actions { display: flex; align-items: center; gap: var(--sp-2); flex: none; }
+
+/* --- Classement : podium, liste et carte personnelle ----------------------- */
+.sk-rank-row { min-height: 72px; }
+.sk-rank-row .who-line { display: flex; align-items: center; gap: 7px; }
+.sk-rank-row .rank-who { display: grid; gap: var(--sp-1); }
+.sk-rank-row .elo { display: grid; justify-items: end; gap: var(--sp-1); }
+.sk-podium-av { margin-top: var(--sp-1); }
+.sk-podium-crown { width: 18px; height: 18px; border-radius: 50%; }
+.sk-podium .pod-info { min-height: 165px; }
+.sk-podium .pod.p1 .pod-info { min-height: 173px; }
+.sk-rank-actions { display: flex; gap: var(--sp-2); }
+.sk-rank-actions > * { flex: 1 1 auto; }
+.sk-rank-actions > .sk-icon-btn { flex: 0 0 44px; width: 44px; }
+.sk-stat-cell { display: grid; justify-items: center; gap: var(--sp-2); }
+
+/* --- Wallet : carte de solde, frais, historique --------------------------- */
+.sk-balance .lbl,
+.sk-balance .balance-label { display: block; }
+.sk-balance .sk-bal-top { align-items: flex-start; }
+.sk-balance .balance-amount { display: flex; align-items: baseline; gap: var(--sp-2); margin: var(--sp-2) 0; }
+.sk-balance .balance-bottom { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); flex-wrap: wrap; }
+.sk-balance .balance-actions { display: flex; gap: 10px; margin-top: 0; }
+.sk-balance .balance-actions .skeleton { flex: 1; }
+.sk-fees .wl-fee-row b { width: 44px; height: 22px; border-radius: var(--r-pill); }
+.sk-wl-head { align-items: flex-start; }
+.sk-wl-head .wl-eyebrow, .sk-wl-head .wl-h-title, .sk-wl-head .wl-h-sub { display: block; }
+.sk-wl-filters { display: flex; gap: var(--sp-2); flex-wrap: wrap; align-items: center; }
+.sk-wl-filter { height: 38px; border-radius: var(--r-sm); }
+.sk-wl-search { flex: 1 1 200px; max-width: 360px; }
+.wl-table .skeleton-tr td { height: 60px; padding: 10px; border-bottom: .5px solid var(--line); vertical-align: middle; }
+.wl-table .skeleton-tr:last-child td { border-bottom: 0; }
+.sk-tx-op { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.sk-tx-op .sk-tx-copy { display: grid; gap: 6px; flex: 1; min-width: 0; }
+.sk-tx-amount { display: flex; justify-content: flex-end; }
+.sk-wl-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); flex-wrap: wrap; }
+.sk-wl-pager { display: flex; align-items: center; gap: 6px; }
+
+/* --- Profil (moi et tiers), boutique, tournoi, chat, amis, notifications --- */
+.sk-profile .profile-card { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); }
+.sk-profile .sk-big-avatar { width: 84px; height: 84px; }
+.sk-profile .pstats { width: 100%; margin-top: 0; }
+.sk-profile .pstats > div { display: grid; justify-items: center; gap: var(--sp-1); }
+.sk-profile .pstats-2 { width: 100%; margin-top: 0; padding-top: var(--sp-3); }
+.sk-profile .pstats-2 > div { display: grid; justify-items: center; gap: var(--sp-1); }
+.sk-profile .sk-profile-actions { display: flex; gap: var(--sp-2); justify-content: center; flex-wrap: wrap; width: 100%; margin-top: var(--sp-3); }
+.sk-profile .sk-elo-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); flex-wrap: wrap; }
+.sk-profile .sk-elo-tabs { display: flex; gap: var(--sp-1); }
+.sk-profile .sk-chart { width: 100%; min-height: 320px; border-radius: var(--r-sm); }
+.sk-profile .sk-elo-panel { min-height: 429px; }
+.sk-profile .pf3-bottom { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-4); }
+.sk-profile .sk-next-card, .sk-profile .sk-skin-cta { min-height: 160px; }
+.sk-profile .sk-settings { margin-top: var(--sp-4); min-height: 263px; }
+.sk-profile .profile-card { min-height: 476px; }
+.sk-profile .kyc-card { min-height: 138px; }
+.sk-profile .pf3-notif { min-height: 364px; }
+.sk-profile .pstats-account { width: 100%; }
+.sk-settings-grid { display: grid; gap: var(--sp-1); margin-top: var(--sp-3); }
+.sk-settings-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: 10px 0; border-bottom: .5px solid var(--line); }
+.sk-settings-row:last-of-type { border-bottom: 0; }
+.sk-settings-actions { display: flex; gap: 9px; flex-wrap: wrap; margin-top: var(--sp-3); }
+.sk-ad-banner { width: 100%; aspect-ratio: 2560 / 960; border-radius: var(--radius-card); border: .5px solid var(--line); }
+.sk-wallet-bank { flex: 1; min-height: 112px; display: flex; flex-direction: column; justify-content: space-between; }
+.sk-gear { position: absolute; top: var(--sp-3); right: var(--sp-3); }
+.sk-profile .kyc-card .sk-lines { width: 100%; }
+.sk-profile .pf3-notif { display: grid; gap: var(--sp-3); }
+.sk-profile .pf3-notif-row { display: grid; gap: var(--sp-2); padding: 0 0 var(--sp-2); border-bottom: .5px solid var(--line); }
+.sk-profile .pf3-notif-row:last-of-type { border-bottom: 0; }
+
+/* --- Boutique de skins : scène à gauche, panneaux de choix à droite ------- */
+.sk-skins .panel--stage { overflow: hidden; }
+.sk-skins .sk-skins-title { margin-bottom: var(--sp-3); }
+.sk-skins .stage { min-height: 380px; }
+.sk-skins .sk-stage-preview { width: 170px; height: 240px; border-radius: var(--r-lg); flex: none; }
+.sk-skins .sk-skin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.sk-skins .sk-skin-tile { min-height: 120px; display: grid; place-items: center; gap: var(--sp-2); padding: var(--sp-3); }
+.sk-skins .sk-skin-tile .skeleton--text { width: 60%; }
+.sk-skins .sk-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
+.sk-skins .sk-tab { height: 52px; border-radius: var(--r-sm); }
+.sk-skins .sk-sum-row { display: flex; justify-content: space-between; padding: var(--sp-2) 0; border-bottom: .5px solid var(--line); }
+@media (min-width: 861px) {
+  .sk-skins > .side-stack:first-child > .panel:nth-child(1) { min-height: 490px; }
+  .sk-skins > .side-stack:first-child > .panel:nth-child(2) { min-height: 185px; }
+  .sk-skins > .side-stack:first-child > .panel:nth-child(3) { min-height: 389px; }
+  .sk-skins > .side-stack:last-child > .panel:nth-child(1) { min-height: 262px; }
+  .sk-skins > .side-stack:last-child > .panel:nth-child(2) { min-height: 465px; }
+  .sk-skins > .side-stack:last-child > .panel:nth-child(3) { min-height: 427px; }
+}
+
+/* --- Tournoi : bandeau, bracket, historique ------------------------------- */
+.sk-tourney .sk-back { width: 100px; height: 32px; margin-bottom: 10px; }
+.sk-tourney .tn-rows { margin-top: var(--sp-2); }
+.sk-tourney .tn-rows .row { display: flex; justify-content: space-between; gap: var(--sp-3); }
+.sk-tourney .sk-bracket-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-4); }
+.sk-tourney .sk-bracket-card { display: grid; gap: var(--sp-2); padding: var(--sp-3); min-height: 76px; }
+
+/* --- Chat, amis, notifications : mêmes panneaux et mêmes hauteurs --------- */
+.sk-chat .chat-layout { height: calc(100vh - 210px); min-height: 440px; }
+.sk-chat .chat-list, .sk-chat .chat-pane { overflow: hidden; }
+.sk-chat .sk-chat-contact { display: flex; align-items: center; gap: 11px; padding: 10px; }
+.sk-chat .sk-chat-contact .c-info { flex: 1; display: grid; gap: var(--sp-2); min-width: 0; }
+.sk-chat .sk-bubble { border-radius: var(--r-md); padding: var(--sp-3); }
+.sk-chat .sk-bubble--them { width: 58%; align-self: flex-start; }
+.sk-chat .sk-bubble--me { width: 42%; align-self: flex-end; }
+.sk-chat .chat-input { align-items: center; }
+.sk-chat .sk-chat-input { flex: 1; height: 40px; border-radius: var(--r-sm); }
+.sk-friends .sk-search { height: 48px; flex: 1; border-radius: var(--r-pill); }
+.sk-friends .sk-friend-row { display: flex; align-items: center; gap: var(--sp-3); padding: 10px 0; border-bottom: .5px solid var(--line); }
+.sk-friends .sk-friend-row .sk-grow { display: grid; gap: var(--sp-2); }
+.sk-notifs .sk-notif-banner { align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.sk-notifs .sk-notif-row { align-items: center; }
+.sk-notifs .sk-notif-row .sk-feed-main { gap: 7px; }
+
+@media (max-width: 860px) {
+  .sk-feed-item { min-height: calc(var(--sp-6) + var(--sp-7)); }
+  .sk-match-live-panel { min-height: 433px; }
+  .sk-match-contacts-panel { min-height: 364px; }
+  .sk-profile .pf3-bottom { grid-template-columns: 1fr; }
+  .sk-profile .sk-chart { min-height: 140px; }
+  .sk-profile .sk-elo-panel { min-height: 246px; }
+  .sk-skins .stage { min-height: 320px; }
+  .sk-skins .sk-stage-preview { width: 138px; height: 196px; }
+  .sk-skins > .side-stack:first-child > .panel:nth-child(1) { min-height: 410px; }
+  .sk-skins > .side-stack:first-child > .panel:nth-child(2) { min-height: 185px; }
+  .sk-skins > .side-stack:first-child > .panel:nth-child(3) { min-height: 389px; }
+  .sk-skins > .side-stack:last-child > .panel:nth-child(1) { min-height: 445px; }
+  .sk-skins > .side-stack:last-child > .panel:nth-child(2) { min-height: 796px; }
+  .sk-skins > .side-stack:last-child > .panel:nth-child(3) { min-height: 924px; }
+  .sk-chat .chat-layout { height: auto; min-height: 0; }
+  .sk-tourney .sk-bracket-row { grid-template-columns: minmax(190px, 1fr) minmax(190px, 1fr) minmax(190px, 1fr); overflow-x: auto; }
+}
+@media (max-width: 560px) {
+  .sk-ad-banner { aspect-ratio: 16 / 9; }
+}
+@media (max-width: 420px) {
+  .sk-wl-filters { display: grid; grid-template-columns: 1fr 1fr; }
+  .sk-wl-search { grid-column: 1 / -1; max-width: none; }
+}
+/* Mouvement réduit : le squelette reste utile, mais devient un aplat fixe. */
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; background-image: none; background-color: var(--panel-2); }
+}
 </style>
 <script>
 /* Applique le thème sauvegardé AVANT le premier rendu (évite le flash) */
@@ -9236,6 +9462,496 @@ const Motion = (() => {
 
 const App = (() => {
 
+  /* ------------------ SKELETON — composant réutilisable ------------------
+     APIs : `Skeleton.text`, `title`, `image`, `card`, `button`, `avatar`,
+     `tableRow` + `Skeleton.page(nom)` pour les squelettes de page.
+     Chaque primitive ne produit que des éléments décoratifs `aria-hidden` ;
+     le statut lisible est porté une seule fois par `Skeleton.status()`.
+     Les largeurs/hauteurs sont des dimensions de mise en page, jamais des
+     couleurs : tout vient des tokens `--panel-2`, `--panel-3`, `--sp-*`,
+     `--r-*`, `--fs-*`, `--dur-*` et `--ease-*` déjà définis. */
+  const Skeleton = (() => {
+    const sz = (v) => (typeof v === "number" ? v + "px" : v);
+    const dim = (w, h) => `${w != null ? `width:${sz(w)};` : ""}${h != null ? `height:${sz(h)};` : ""}`;
+    const at = (mod, style = "", cls = "") =>
+      `<span class="skeleton ${mod}${cls ? " " + cls : ""}"${style ? ` style="${style}"` : ""} aria-hidden="true"></span>`;
+    const line = (w = "100%", h, cls = "") => at("skeleton--text", dim(w, h), cls);
+    const title = (w = "48%", h, cls = "") => at("skeleton--title", dim(w, h), cls);
+    const image = (ratio = "16 / 9", cls = "") => at("skeleton--image" + (cls ? " " + cls : ""), `aspect-ratio:${ratio};`);
+    const avatar = (size = 36, cls = "") => at("skeleton--avatar", dim(size, size), cls);
+    const button = (w = 112, h = 40, cls = "") => at("skeleton--button" + (cls ? " " + cls : ""), dim(w, h));
+    const pill = (w = 120, h = 26, cls = "") => at("skeleton--pill" + (cls ? " " + cls : ""), dim(w, h));
+    const rect = (w, h, cls = "") => at("skeleton--rect" + (cls ? " " + cls : ""), dim(w, h));
+    const inl = (w = "100%", h = ".75em", mod = "skeleton--text") => at(mod, dim(w, h), "sk-inline");
+    const status = (label) => `<span class="sr-only" role="status">${escHtml(label)}</span>`;
+    const label = (w = "96px") => `<div class="panel-title">${inl(w, ".8em")}</div>`;
+
+    function text(lines = 3, widths, cls = "") {
+      if (Array.isArray(lines)) { widths = lines; lines = lines.length; }
+      const ws = widths || Array.from({ length: lines }, (_, i) => (i === lines - 1 ? "64%" : "100%"));
+      return `<span class="sk-lines${cls ? " " + cls : ""}" aria-hidden="true">${ws.map((w) => line(w)).join("")}</span>`;
+    }
+    function card(o = {}) {
+      const { title: hasTitle = true, lines = 2, image: hasImage = false, actions = false, ratio = "16 / 9", cls = "", widths } = o;
+      return `<div class="sk-card${cls ? " " + cls : ""}">
+        ${hasImage ? image(ratio) : ""}
+        <div class="sk-card__body">
+          ${hasTitle ? title("48%", "var(--fs-6)") : ""}
+          ${lines ? text(lines, widths) : ""}
+        </div>
+        ${actions ? `<div class="sk-card__actions">${button(100, 36)}${button(84, 36)}</div>` : ""}
+      </div>`;
+    }
+    function tableRow(cells) {
+      const cs = Array.isArray(cells) ? cells : ["70%", "60%", "45%", "40%", "45%", "55%"];
+      return `<tr class="skeleton-tr" aria-hidden="true">${cs.map((c) => `<td>${typeof c === "string" ? c : line(c.w || "70%", c.h || "10px")}</td>`).join("")}</tr>`;
+    }
+    const tableRows = (n = 3, cells) => Array.from({ length: n }, () => tableRow(cells)).join("");
+
+    /* ---------- Squelettes de page ---------- */
+    const titleCell = (w = "104px") => `<div class="panel-title">${inl(w, ".8em")}</div>`;
+
+    function home(o = {}) {
+      const feed = [0, 1, 2, 3].map((i) => `
+        <div class="feed-item sk-feed-item" aria-hidden="true">
+          ${stIcon()}
+          <div class="sk-feed-main">
+            <div class="t1">${inl(i === 0 ? "86%" : "68%", ".76em")}</div>
+            <div class="t2">${inl("34%", ".64em")}</div>
+          </div>
+          ${line("74px", "var(--fs-3)")}
+        </div>`).join("");
+      const tn = (rows) => `
+        <div class="panel sk-home-tn-card">
+          <div class="tn-head">${inl("54%", ".86em")}${pill("64px", 22)}</div>
+          <div class="tn-rows" style="margin-top:6px;">
+            ${Array.from({ length: rows }, (_, i) => `<div class="row"><span>${inl(i % 2 ? "74px" : "86px", ".68em")}</span><span>${inl(i % 2 ? "88px" : "112px", ".68em")}</span></div>`).join("")}
+          </div>
+        </div>`;
+      return `<div class="home-grid sk-page sk-home">
+        ${status("Chargement de l'accueil…")}
+        <div class="hg-col hg-col--main">
+          ${o.ad ? `<span class="skeleton sk-ad" aria-hidden="true"></span>` : ""}
+          <div class="hg-block">
+            ${titleCell("104px")}
+            <div class="panel hg-scroll">${feed}</div>
+          </div>
+          <div class="hg-block">
+            ${titleCell("156px")}
+            <div class="hg-scroll">${tn(4)}${tn(2)}</div>
+          </div>
+        </div>
+        <div class="side-stack hg-col hg-col--side">
+          <div class="season-card sk-season">
+            <span class="skeleton skeleton--pill sk-season-pill" aria-hidden="true"></span>
+            <div class="dash-profile">
+              ${avatar(58)}
+              <div class="dash-info">
+                <h2>${inl("58%", ".82em")}</h2>
+                <div class="dash-meta">${pill("68px", 26)}</div>
+              </div>
+            </div>
+            <div class="dash-stats">
+              ${[[62, 62], [44, 58], [78, 70]].map(([w, lw]) => `<div class="dash-stat"><div class="v">${inl(w, "1em")}</div><div class="k">${inl(lw, ".72em")}</div></div>`).join("")}
+            </div>
+          </div>
+          <div class="panel hg-block">
+            ${titleCell("52px")}
+            <div class="defis-home hg-scroll">
+              <div class="panel pad-lg sk-empty">
+                ${rect(30, 30, "sk-empty__ic")}
+                ${inl("48%", ".82em")}
+                ${inl("64%", ".66em")}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>`;
+    }
+    function stIcon() { return `<span class="skeleton skeleton--rect sk-feed-ic" aria-hidden="true"></span>`; }
+
+    function contacts(n = 4) {
+      return Array.from({ length: n }, (_, i) => `
+        <div class="mt-contact sk-contact" aria-hidden="true">
+          ${avatar(34)}
+          <div class="who">
+            <div class="n">${inl(i % 2 ? "72px" : "88px", ".82em")}</div>
+            <div class="st">${inl("128px", ".68em")}</div>
+          </div>
+          ${button("74px", 34)}
+        </div>`).join("");
+    }
+    function liveRows(n = 2) {
+      return Array.from({ length: n }, () => `
+        <div class="mt-row sk-mt-row" aria-hidden="true">
+          ${avatar(34)}
+          <div class="mt-who">
+            <div class="mt-line">${inl("92px", ".82em")} ${inl("28px", ".64em")} ${inl("20px", ".64em")} ${inl("84px", ".82em")} ${inl("28px", ".64em")}</div>
+            <div class="mt-meta">${inl("170px", ".64em")}</div>
+          </div>
+          ${button("58px", 28)}
+          <div class="mt-go">${button("104px", 40, "skeleton--pill")}</div>
+        </div>`).join("");
+    }
+    function defisSent(n = 3) {
+      return `<div class="defis-home">${Array.from({ length: n }, (_, i) => `
+        <div class="defi-row mt-sent sk-defi-sent" aria-hidden="true">
+          ${avatar(32)}
+          <div class="d-info">
+            <div class="d-name">${inl(i % 2 ? "86px" : "100px", ".82em")}</div>
+            <div class="d-sub">${inl("140px", ".64em")}</div>
+          </div>
+          ${pill("68px", 22)}
+          ${button("66px", 30)}
+        </div>`).join("")}</div>`;
+    }
+    function online(n = 3) {
+      return Array.from({ length: n }, (_, i) => `
+        <div class="mt-contact sk-contact" aria-hidden="true">
+          ${avatar(34)}
+          <div class="who">
+            <div class="n">${inl(i % 2 ? "78px" : "94px", ".82em")}</div>
+            <div class="st">${inl("74px", ".68em")}</div>
+          </div>
+          ${button("64px", 34)}
+        </div>`).join("");
+    }
+
+    function ranks() {
+      const pod = (r, size) => `
+        <article class="pod p${r}">
+          <div class="pod-info">
+            <div class="crown">${rect(18, 18, "sk-podium-crown")}</div>
+            ${avatar(size, "sk-podium-av")}
+            <div class="pn">${inl(r === 1 ? "68%" : "58%", ".78em")}</div>
+            <div class="pod-city">${inl("52%", ".68em")}</div>
+            <div style="margin-top:5px;">${pill(r === 1 ? "54px" : "48px", 18)}</div>
+            <div class="pod-score">${inl(r === 1 ? "64px" : "56px", ".82em")}</div>
+          </div>
+          <div class="pod-step">${inl("28px", ".68em")}</div>
+        </article>`;
+      const row = (i) => `
+        <div class="rank-row sk-rank-row" aria-hidden="true">
+          <span class="rk-num">${inl("18px", ".7em")}</span>
+          <span class="rank-who">
+            <span class="who-line">${avatar(32)}<span class="who-pseudo">${inl(i % 3 === 0 ? "104px" : "82px", ".82em")}</span>${pill(i % 2 ? "54px" : "64px", 18)}</span>
+            <span class="who-province">${inl("98px", ".64em")}</span>
+          </span>
+          <span class="elo">${inl("36px", ".82em")}<small>${inl("18px", ".64em")}</small></span>
+        </div>`;
+      return `<div class="sk-page sk-ranks">
+        ${status("Chargement du classement…")}
+        <section class="panel rank-hero">
+          <div class="rank-hero-head">
+            <div>${titleCell("86px")}<h2 id="rank-hero-title">${inl("170px", ".85em")} <span>${inl("92px", ".85em")}</span></h2></div>
+            <div class="chips">${pill("118px", 34)}${pill("92px", 34)}</div>
+          </div>
+          <div class="podium-stage sk-podium">${pod(2, 36)}${pod(1, 44)}${pod(3, 36)}</div>
+          <div class="rank-hero-foot"><span>${inl("186px", ".68em")}</span><span>${inl("192px", ".68em")}</span></div>
+        </section>
+        <div class="rank-layout">
+          <section class="panel">
+            <div class="rank-head">
+              <div>${titleCell("88px")}<h2 id="rank-list-title">${inl("180px", ".85em")}</h2></div>
+              ${pill("72px", 26)}
+            </div>
+            <div class="rank-toolbar">
+              ${avatar(42)}${pill("104px", 32)}${pill("74px", 26)}
+              <span class="small muted" style="margin-left:auto;">${inl("116px", ".68em")}</span>
+            </div>
+            <div class="rank-row head" aria-hidden="true"><span>${inl("10px", ".68em")}</span><span>${inl("40px", ".68em")}</span><span>${inl("24px", ".68em")}</span></div>
+            <div id="rank-list">${Array.from({ length: 8 }, (_, i) => row(i)).join("")}</div>
+            <div class="rank-foot"><span class="small muted">${inl("164px", ".66em")}</span>${button("118px", 34)}</div>
+          </section>
+          <aside class="panel">
+            <div class="rank-head"><div class="panel-title" style="margin-bottom:0;">${inl("132px", ".8em")}</div><span class="small muted">${inl("48px", ".66em")}</span></div>
+            <div class="my-row">${avatar(46)}<div class="my-copy"><b>${inl("92px", ".82em")}</b><span>${inl("110px", ".66em")}</span></div></div>
+            <div class="elo-highlight">
+              <div><div class="elo-label">${inl("64px", ".66em")}</div><div class="elo-number">${inl("86px", ".9em")}<span>${inl("22px", ".55em")}</span></div></div>
+              ${pill("114px", 30)}
+            </div>
+            <div class="prog-wrap">
+              <div class="prog-label"><span>${inl("156px", ".66em")}</span><strong>${inl("64px", ".66em")}</strong></div>
+              <div class="prog-track"><span class="skeleton" style="display:block;width:36%;height:100%;border-radius:var(--r-pill);" aria-hidden="true"></span></div>
+              <div class="prog-cap">${inl("220px", ".66em")}</div>
+            </div>
+            <div class="stats-row">
+              ${["48px", "36px", "58px"].map((w) => `<div class="stat sk-stat-cell">${inl(w, ".82em")}<span>${inl("62px", ".64em")}</span></div>`).join("")}
+            </div>
+            <div class="calib-note"><span class="sk-grow">${text(["100%", "94%", "72%"])}</span></div>
+            <div class="rank-actions">${button("60%", 40)}${button("44px", 40, "sk-icon-btn")}</div>
+          </aside>
+        </div>
+      </div>`;
+    }
+
+    function walletRows(n = 10) {
+      const cells = [
+        `<span class="sk-tx-op">${rect(34, 34)}<span class="sk-tx-copy">${inl("74%", ".8em")}${inl("38%", ".65em")}</span></span>`,
+        `<span class="sk-lines">${line("64%", ".7em")}${line("34%", ".64em")}</span>`,
+        pill("64px", 22),
+        line("46px", ".72em"),
+        pill("58px", 22),
+        `<span class="sk-tx-amount">${line("66px", ".78em")}</span>`,
+      ];
+      return tableRows(n, cells);
+    }
+    function wallet() {
+      return `<div class="wallet-layout sk-page sk-wallet">
+        ${status("Chargement du portefeuille…")}
+        <div class="balance-card sk-balance">
+          <div class="wl-bal-top sk-bal-top">
+            <div><div class="lbl">${inl("120px", ".72em")}</div><p class="balance-label">${inl("220px", ".68em")}</p></div>
+            ${pill("66px", 26)}
+          </div>
+          <div class="balance-amount"><strong>${inl("170px", "1em")}</strong><span>${inl("24px", ".6em")}</span></div>
+          <div class="balance-bottom">
+            <span>${inl("188px", ".68em")}</span>
+            <div class="balance-actions">${button("45%", 40)}${button("45%", 40)}</div>
+          </div>
+        </div>
+        <div class="panel sk-fees">
+          <div class="wl-fees-head">
+            ${rect(36, 36)}
+            <div class="sk-grow"><div class="sk-lines">${inl("46%", ".86em")}${inl("70%", ".68em")}</div></div>
+          </div>
+          <div class="wl-fee-row"><span>${inl("160px", ".7em")}</span><b class="skeleton skeleton--pill" style="width:38px;height:22px;" aria-hidden="true"></b></div>
+          <div class="wl-fee-row"><span>${inl("150px", ".7em")}</span><b class="skeleton skeleton--pill" style="width:38px;height:22px;" aria-hidden="true"></b></div>
+          <p class="wl-explainer">${inl("84%", ".68em")}</p>
+          <div>${inl("164px", ".7em")}</div>
+        </div>
+        <div class="panel wl-history">
+          <div class="wl-head sk-wl-head">
+            <div>
+              <div class="wl-eyebrow">${inl("84px", ".68em")}</div>
+              <div class="wl-h-title">${inl("238px", ".86em")}</div>
+              <p class="wl-h-sub">${inl("310px", ".68em")}</p>
+            </div>
+            <div class="wl-head-actions">${pill("86px", 28)}${button("94px", 34)}</div>
+          </div>
+          <div class="tx-filters sk-wl-filters" role="search" aria-label="Filtres des transactions">
+            <span class="skeleton sk-wl-filter sk-wl-search" aria-hidden="true"></span>
+            ${pill("148px", 38)}${pill("132px", 38)}${button("126px", 38)}
+          </div>
+          <div class="wl-results"><div class="wl-tags">${pill("118px", 24)}</div><div class="wl-summary">${inl("152px", ".68em")}</div></div>
+          <div class="wl-tablewrap">
+            <table class="wl-table" aria-label="Historique des transactions">
+              <colgroup><col style="width:32%"><col style="width:16%"><col style="width:18%"><col style="width:9%"><col style="width:12%"><col style="width:13%"></colgroup>
+              <thead><tr><th scope="col">Opération</th><th scope="col">Date et heure</th><th scope="col">Type</th><th scope="col">Moyen</th><th scope="col">Statut</th><th scope="col" class="wl-col-amt">Montant</th></tr></thead>
+              <tbody>${walletRows(10)}</tbody>
+            </table>
+          </div>
+          <div class="wl-foot sk-wl-foot"><span class="small muted">${inl("180px", ".68em")}</span><span class="sk-wl-pager">${pill("104px", 38)}${pill("38px", 38)}${pill("48px", 26)}${pill("38px", 38)}</span></div>
+        </div>
+      </div>`;
+    }
+
+    function profilePublic() {
+      const row = (i) => `
+        <div class="feed-item sk-feed-item" aria-hidden="true">
+          ${rect(30, 30, "sk-feed-ic")}
+          <div class="sk-feed-main">
+            <div class="t1">${inl(i % 2 ? "62%" : "78%", ".76em")}</div>
+            <div class="t2">${inl("36%", ".64em")}</div>
+          </div>
+          ${line("74px", "var(--fs-3)")}
+        </div>`;
+      return `<div class="profile-layout sk-page sk-profile">
+        ${status("Chargement du profil…")}
+        <div class="side-stack">
+          <div class="panel profile-card">
+            <div class="big-avatar sk-big-avatar">${avatar("100%")}</div>
+            <h2>${inl("128px", ".85em")}</h2>
+            <p class="small muted">${inl("190px", ".68em")}</p>
+            <div class="pstats">
+              ${["Elo", "Parties", "Rang"].map((_, i) => `<div><span class="k">${inl("38px", ".68em")}</span><span class="v">${inl(i === 2 ? "20px" : "42px", ".84em")}</span></div>`).join("")}
+            </div>
+            <div class="pstats-2">
+              ${["Gagné", "Défaite"].map(() => `<div><span class="k">${inl("42px", ".68em")}</span><span class="v">${inl("32px", ".84em")}</span></div>`).join("")}
+            </div>
+            <div class="sk-profile-actions">${button("108px", 40)}${button("92px", 40)}${button("134px", 40)}</div>
+          </div>
+        </div>
+        <div class="side-stack">
+          <div class="panel">
+            ${titleCell("142px")}
+            ${Array.from({ length: 6 }, (_, i) => row(i)).join("")}
+          </div>
+        </div>
+      </div>`;
+    }
+
+    function profileSelf() {
+      const notif = (i) => `
+        <div class="pf3-notif-row">
+          <div class="pf3-notif-top">${rect(22, 22)}<div class="sk-grow">${inl(i % 2 ? "78%" : "64%", ".78em")}</div>${inl("42px", ".68em")}</div>
+          <div class="pf3-notif-sub">${inl("86%", ".66em")}</div>
+        </div>`;
+      const setting = (w) => `<div class="sk-settings-row"><span style="width:${w};max-width:60%;">${inl("100%", ".76em")}</span>${button("62px", 28, "skeleton--pill")}</div>`;
+      return `<div class="sk-page sk-profile sk-profile-self">
+        ${status("Chargement du profil…")}
+        <div class="profile-layout">
+          <div class="side-stack">
+            <div class="panel profile-card">
+              ${rect(44, 44, "sk-gear")}
+              <div class="big-avatar sk-big-avatar">${avatar("100%")}</div>
+              <div class="pf-incomplete" style="width:100%;display:flex;align-items:center;gap:8px;">${rect(22, 22)}<span class="sk-grow">${inl("78%", ".76em")}</span></div>
+              <h2>${inl("128px", ".85em")}</h2>
+              <p class="small muted">${inl("190px", ".68em")}</p>
+              <div class="pstats">
+                ${["Elo", "Parties", "Rang"].map((_, i) => `<div><span class="k">${inl("38px", ".68em")}</span><span class="v">${inl(i === 2 ? "20px" : "42px", ".84em")}</span></div>`).join("")}
+              </div>
+              <div class="pstats-2">
+                ${["Gagné", "Défaite"].map(() => `<div><span class="k">${inl("42px", ".68em")}</span><span class="v">${inl("32px", ".84em")}</span></div>`).join("")}
+              </div>
+              <div class="pstats-account">${button("100%", 40)}</div>
+            </div>
+            <div class="panel kyc-card">
+              ${titleCell("118px")}
+              <div class="sk-lines">
+                <div class="sk-row">${rect(22, 22)}<span class="sk-grow">${inl("78%", ".74em")}</span></div>
+                <div class="sk-row">${rect(22, 22)}<span class="sk-grow">${inl("64%", ".74em")}</span></div>
+              </div>
+            </div>
+            <div class="panel pf3-notif">
+              <div class="pf3-cardhead">${titleCell("102px")}<span class="small muted">${inl("64px", ".68em")}</span></div>
+              ${notif(0)}${notif(1)}${notif(2)}
+              <div class="sk-row">${button("72px", 30)}${button("88px", 30)}</div>
+            </div>
+            <div class="panel">
+              <div class="pf3-wallet-row">
+                <div class="panel sk-wallet-bank">${inl("108px", "1em")}<div style="display:flex;justify-content:space-between;margin-top:18px;">${inl("68px", ".68em")}${inl("40px", ".68em")}</div></div>
+                ${button("64px", 112)}
+              </div>
+            </div>
+          </div>
+          <div class="side-stack">
+            <div class="skeleton sk-ad-banner" aria-hidden="true"></div>
+            <div class="panel sk-elo-panel">
+              <div class="sk-elo-head">${titleCell("78px")}<div class="sk-elo-tabs">${pill("28px", 28)}${pill("28px", 28)}${pill("28px", 28)}${pill("28px", 28)}</div></div>
+              <div class="skeleton sk-chart" style="margin-top:var(--sp-3);min-height:290px;" aria-hidden="true"></div>
+              <div class="sk-row" style="justify-content:space-between;margin-top:var(--sp-3);"><span>${inl("134px", ".68em")}</span><span>${inl("74px", ".68em")}</span></div>
+            </div>
+            <div class="pf3-bottom">
+              <div class="panel sk-next-card">${titleCell("154px")}<div class="sk-row" style="justify-content:space-between;">${pill("28px", 28)}${pill("28px", 28)}${pill("28px", 28)}${pill("28px", 28)}${pill("28px", 28)}</div><div style="margin-top:var(--sp-4);">${inl("72%", ".72em")}</div></div>
+              <div class="panel sk-skin-cta">${titleCell("82px")}<div style="display:grid;gap:var(--sp-2);margin-top:var(--sp-3);">${inl("56%", "var(--fs-6)")}${inl("74%", ".68em")}${button("104px", 30)}</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="panel sk-settings">
+          ${titleCell("92px")}
+          <div class="sk-settings-grid">${setting("112px")}${setting("122px")}${setting("104px")}</div>
+          <div class="sk-settings-actions">${button("108px", 38)}${button("140px", 38)}</div>
+        </div>
+      </div>`;
+    }
+
+    function skins() {
+      const tiles = (n) => Array.from({ length: n }, () => `<div class="panel sk-skin-tile">${rect("72%", 72, "skeleton--pill")}${inl("62%", ".7em")}</div>`).join("");
+      return `<div class="skins-layout sk-page sk-skins">
+        ${status("Chargement de la boutique de skins…")}
+        <div class="side-stack">
+          <div class="panel panel--stage">
+            ${titleCell("126px")}
+            <div class="stage"><span class="skeleton sk-stage-preview" aria-hidden="true"></span></div>
+            <div class="stage-real">${rect(38, 38)}<span class="sk-grow">${inl("132px", ".68em")}</span></div>
+          </div>
+          <div class="panel">
+            ${titleCell("146px")}
+            <div class="sk-tabs"><span class="skeleton sk-tab" aria-hidden="true"></span><span class="skeleton sk-tab" aria-hidden="true"></span></div>
+            <div style="margin-top:var(--sp-3);">${inl("86%", ".68em")}</div>
+          </div>
+          <div class="panel">
+            ${titleCell("166px")}
+            <div class="sk-sum-row"><span>${inl("64px", ".7em")}</span><span>${inl("54px", ".7em")}</span></div>
+            <div class="sk-sum-row"><span>${inl("48px", ".7em")}</span><span>${inl("72px", ".7em")}</span></div>
+            <div class="sk-sum-row"><span>${inl("58px", ".7em")}</span><span>${inl("82px", ".7em")}</span></div>
+            <div class="sk-sum-row"><span>${inl("48px", ".7em")}</span><span>${inl("68px", ".7em")}</span></div>
+            <div style="margin-top:var(--sp-3);">${button("100%", 40)}</div>
+          </div>
+        </div>
+        <div class="side-stack">
+          <div class="panel">${titleCell("138px")}<div class="sk-skin-grid">${tiles(6)}</div></div>
+          <div class="panel">${titleCell("132px")}<div class="sk-skin-grid">${tiles(8)}</div></div>
+          <div class="panel">${titleCell("136px")}<div class="sk-skin-grid">${tiles(6)}</div></div>
+        </div>
+      </div>`;
+    }
+
+    function tournament() {
+      const rows = (n) => Array.from({ length: n }, (_, i) => `<div class="row"><span>${inl(i % 2 ? "78px" : "96px", ".68em")}</span><span>${inl(i % 2 ? "112px" : "88px", ".68em")}</span></div>`).join("");
+      const col = (labelW, cards) => `<div class="bracket-col"><div class="bracket-col-head">${inl(labelW, ".72em")}</div>${Array.from({ length: cards }, () => `<div class="panel sk-bracket-card">${inl("64%", ".76em")}${inl("52%", ".76em")}${inl("42px", ".64em")}</div>`).join("")}</div>`;
+      return `<div class="sk-page sk-tourney">
+        ${status("Chargement du tournoi…")}
+        <span class="skeleton skeleton--button sk-back" aria-hidden="true"></span>
+        <div class="panel">
+          <div class="tn-head">${inl("238px", ".88em")}${pill("76px", 22)}</div>
+          <div class="tn-rows">${rows(4)}</div>
+        </div>
+        <div class="panel-title" style="margin-top:18px;">${inl("152px", ".8em")}</div>
+        <div class="bracket">${col("74px", 4)}${col("88px", 2)}${col("58px", 1)}${col("78px", 1)}</div>
+        <div class="panel-title" style="margin-top:18px;">${inl("160px", ".8em")}</div>
+        <div class="panel pad-lg"><div class="sk-feed-main">${inl("46%", ".78em")}${inl("28%", ".66em")}</div></div>
+      </div>`;
+    }
+
+    function chat() {
+      const contact = () => `<div class="sk-chat-contact">${avatar(34)}<div class="c-info">${inl("72%", ".8em")}${inl("86%", ".64em")}</div><span class="skeleton skeleton--avatar" style="width:8px;height:8px;" aria-hidden="true"></span></div>`;
+      return `<div class="chat-layout sk-page sk-chat">
+        ${status("Chargement de la messagerie…")}
+        <div class="panel chat-list">
+          ${titleCell("70px")}
+          ${Array.from({ length: 5 }, contact).join("")}
+        </div>
+        <div class="panel chat-pane">
+          <div class="chat-msgs">
+            <span class="skeleton skeleton--rect sk-bubble sk-bubble--them" style="height:46px;" aria-hidden="true"></span>
+            <span class="skeleton skeleton--rect sk-bubble sk-bubble--me" style="height:40px;" aria-hidden="true"></span>
+            <span class="skeleton skeleton--rect sk-bubble sk-bubble--them" style="height:58px;" aria-hidden="true"></span>
+            <span class="skeleton skeleton--rect sk-bubble sk-bubble--me" style="height:38px;" aria-hidden="true"></span>
+          </div>
+          <div class="chat-input"><span class="skeleton sk-chat-input" aria-hidden="true"></span>${button("80px", 38)}${button("42px", 38)}</div>
+        </div>
+      </div>`;
+    }
+
+    function friends() {
+      const frow = (i) => `<div class="sk-friend-row">${avatar(38)}<div class="sk-grow"><div>${inl(i % 2 ? "84px" : "104px", ".82em")}</div><div>${inl("128px", ".66em")}</div></div>${button("38px", 34)}${button("38px", 34)}${button("38px", 34)}</div>`;
+      return `<div class="sk-page sk-friends">
+        ${status("Chargement des amis…")}
+        <div class="panel pad-lg" style="margin-bottom:12px;">
+          <div class="sk-row">${inl("48px", ".82em")}</div>
+          <div class="friends-search" style="display:flex;gap:var(--sp-3);margin-top:10px;align-items:center;flex-wrap:wrap;">
+            <span class="skeleton sk-search" aria-hidden="true"></span>
+            <span class="small muted" style="flex:1 1 120px;">${inl("152px", ".68em")}</span>
+          </div>
+        </div>
+        <div class="panel-title">${inl("110px", ".8em")}</div>
+        <div class="panel pad-lg">${Array.from({ length: 4 }, (_, i) => frow(i)).join("")}</div>
+      </div>`;
+    }
+
+    function notifications() {
+      const nrow = (i) => `<div class="feed-item sk-notif-row" aria-hidden="true">${rect(30, 30, "sk-feed-ic")}<div class="sk-feed-main"><div class="t1">${inl(i % 2 ? "72%" : "86%", ".76em")}</div><div class="t2">${inl("38%", ".64em")}</div></div>${button("82px", 30)}</div>`;
+      return `<div class="sk-page sk-notifs">
+        ${status("Chargement des notifications…")}
+        <div class="panel sk-notif-banner" style="border-left:3px solid var(--brand);display:flex;">
+          <div><b>${inl("112px", ".82em")}</b><p class="small muted" style="margin-top:2px;">${inl("232px", ".68em")}</p></div>
+          ${button("108px", 34)}
+        </div>
+        <div class="panel pad-lg" style="margin-top:12px;">${Array.from({ length: 5 }, (_, i) => nrow(i)).join("")}</div>
+      </div>`;
+    }
+
+    const pages = { home, ranks, wallet, profileSelf, profilePublic, skins, tournament, chat, friends, notifications };
+    function page(name, o = {}) {
+      if (name === "profile") return (o.public ? profilePublic : profileSelf)(o);
+      return pages[name] ? pages[name](o) : "";
+    }
+
+    return { text, title, image, card, button, avatar, tableRow, tableRows, status, page, contacts, liveRows, defisSent, online, walletRows };
+  })();
+
   /* ------------------ ÉTAT ------------------ */
   const DEFAULT_STATE = () => ({
     id: null, pseudo: "Joueur", elo: 1100, wins: 0, losses: 0,
@@ -9291,6 +10007,11 @@ const App = (() => {
   let chatWith = "";
   let rankScope = "national", rankProvince = "Antananarivo", rankSearch = "", rankSearchOpen = false;
   let rankListRender = null;   // re-rendu partiel des lignes (recherche live, voir renderRanks)
+  /* Chargement initial : tant que `loadAll()` n'a pas rendu la main, le routeur
+     montre le squelette de la page demandée au lieu de son état vide par défaut.
+     `_ranksRendered` ne sert qu'au classement (premier rendu = squelette, les
+     visites suivantes gardent les lignes en place pendant le rafraîchissement). */
+  let _bootLoading = false, _bootLoaded = false, _ranksRendered = false, _ranksSeq = 0;
   /* Brouillons de la boutique : UN PAR CAMP (la couleur et le motif choisis à
      l'écran pour le camp que l'onglet affiche, pas encore appliqués — l'aperçu
      doit réagir instantanément, sans attendre le serveur). `S.pion.styles` est ce
@@ -9357,11 +10078,35 @@ const App = (() => {
     p.set("page", wl.page); p.set("size", wl.size);
     return p;
   }
+  /* Premier chargement de l'historique : autant de lignes de tableau que la
+     taille de page par défaut (10), avec les six colonnes réelles. Les filtres
+     ultérieurs gardent les lignes déjà là, simplement atténuées, pour ne pas
+     faire clignoter le tableau à chaque frappe. */
+  function wlShowSkeleton(tbody) {
+    const history = tbody.closest(".wl-history");
+    skBusy(history, true);
+    tbody.setAttribute("aria-busy", "true");
+    tbody.classList.remove("wl-loading");
+    tbody.innerHTML = Skeleton.walletRows(10);
+    const foot = document.getElementById("wl-foot");
+    if (foot) {
+      const sk = (w, h = ".7em") => `<span class="skeleton skeleton--text sk-inline" style="width:${w};height:${h};" aria-hidden="true"></span>`;
+      foot.innerHTML = `<span class="small muted">${sk("188px")}</span><span class="wl-pager">${sk("104px", "38px")}${sk("38px", "38px")}${sk("48px", "22px")}${sk("38px", "38px")}</span>`;
+    }
+  }
   async function wlLoad() {
     const seq = ++wlSeq;
     const tbody = document.getElementById("tx-list");
-    if (tbody) tbody.classList.toggle("wl-loading", wlRows.length > 0);
-    if (tbody && !wlRows.length) tbody.innerHTML = '<tr><td colspan="6" class="wl-empty">Chargement…</td></tr>';
+    const history = tbody && tbody.closest(".wl-history");
+    if (tbody) {
+      skBusy(history, true);
+      tbody.setAttribute("aria-busy", "true");
+      /* `tbody.querySelector` (et pas seulement `wlRows`) : après un rendu de
+         l'écran, le nouveau tableau est vide même si les anciennes lignes sont
+         encore en mémoire. */
+      if (!tbody.querySelector(".tx-row")) wlShowSkeleton(tbody);
+      else tbody.classList.toggle("wl-loading", wlRows.length > 0);
+    }
     try {
       const d = await API.request("/api/transactions?" + wlParams().toString());
       if (seq !== wlSeq || currentRoute() !== "wallet") return;
@@ -9371,7 +10116,12 @@ const App = (() => {
     } catch (e) {
       if (seq !== wlSeq) return;
       const tb = document.getElementById("tx-list");
-      if (tb) tb.innerHTML = `<tr><td colspan="6" class="wl-empty">Historique indisponible — ${escHtml(e.message)}.</td></tr>`;
+      if (tb) {
+        tb.classList.remove("wl-loading");
+        tb.setAttribute("aria-busy", "false");
+        tb.innerHTML = `<tr><td colspan="6" class="wl-empty">Historique indisponible — ${escHtml(e.message)}.</td></tr>`;
+        skBusy(tb.closest(".wl-history"), false);
+      }
     }
   }
   /* Rendu : lignes, compteur, pied (pagination) et en-tête de tri. */
@@ -9379,6 +10129,8 @@ const App = (() => {
     const tbody = document.getElementById("tx-list");
     if (!tbody) return;
     tbody.classList.remove("wl-loading");
+    tbody.setAttribute("aria-busy", "false");
+    skBusy(tbody.closest(".wl-history"), false);
     if (!wlRows.length) {
       tbody.innerHTML = `<tr><td colspan="6" class="wl-empty">${wlActive()
         ? "<strong>Aucune transaction trouvée</strong><span>Essayez une autre recherche ou réinitialisez les filtres.</span>"
@@ -9914,6 +10666,56 @@ const App = (() => {
     else done();
   }
 
+  /* ------------------ SQUELETTES DE PAGE (chargement) ------------------
+     `showRouteSkeleton()` est le seul point d'entrée du routeur pour l'état
+     « données en cours de lecture ». Chaque squelette reprend les conteneurs
+     et les grilles de la vraie page : les blocs fixes (titre de page, héros
+     Match, onglets) ne bougent pas quand le contenu arrive. */
+  function skBusy(el, on) {
+    if (typeof el === "string") el = document.getElementById(el);
+    if (el) el.setAttribute("aria-busy", on ? "true" : "false");
+  }
+
+  function showRouteSkeleton(r) {
+    const root = document.getElementById(r === "skins" ? "skins-root" : r === "chat" ? "chat-root" : r + "-root");
+    if (!root) return false;
+    if (r === "match") {
+      root.innerHTML = `
+        <div class="mt-split sk-page">
+          ${Skeleton.status("Recherche des parties en cours…")}
+          ${Skeleton.status("chargement…")}
+          <div class="panel pad-lg sk-match-live-panel">
+            <div class="panel-title">Parties en cours <span class="mt-sub">vos contacts</span></div>
+            <div id="live-games-root" class="mt-live" aria-live="polite" aria-busy="true">${Skeleton.liveRows(2)}</div>
+          </div>
+          <div class="panel pad-lg sk-match-contacts-panel">
+            <div class="panel-title">Vos contacts <span class="mt-sub" id="mt-contacts-n"><span class="sr-only">chargement…</span></span></div>
+            <div id="mt-contacts-root" aria-live="polite" aria-busy="true">${Skeleton.contacts(4)}</div>
+          </div>
+        </div>`;
+      skBusy(root, true);
+      return true;
+    }
+    let html = "";
+    if (r === "home") html = Skeleton.page("home", { ad: publis === null || !!(publis && publis.length) });
+    else if (r === "ranks") html = Skeleton.page("ranks");
+    else if (r === "wallet") html = Skeleton.page("wallet");
+    else if (r === "profile") {
+      const id = parseInt(new URLSearchParams((location.hash.split("?")[1] || "")).get("id"), 10);
+      html = Skeleton.page("profile", { public: !!(id && id !== S.id) });
+    }
+    else if (r === "skins") html = Skeleton.page("skins");
+    else if (r === "tournament") {
+      const id = parseInt(new URLSearchParams((location.hash.split("?")[1] || "")).get("id"), 10);
+      if (id) html = Skeleton.page("tournament");
+    }
+    else if (r === "chat" || r === "friends" || r === "notifications") html = Skeleton.page(r);
+    if (!html) return false;
+    root.innerHTML = html;
+    skBusy(root, true);
+    return true;
+  }
+
   const currentRoute = () => (location.hash.replace("#/", "") || "home").split("?")[0];
   /* Changer d'ÉCRAN n'est pas quitter sa partie. Le contrôleur embarqué est
      démonté (minuteur de l'IA compris) mais `playLive` survit comme référence
@@ -10252,9 +11054,22 @@ const App = (() => {
   }
 
   async function loadAll() {
-    await Promise.allSettled([refreshUser(), refreshTournaments(), refreshLeaderboard(), refreshSkins(), refreshGames(), refreshContacts(), refreshFriends(), refreshNotifications(), refreshMyTournaments()]);
-    applySkins();
-    applyPionStyles();
+    /* Premier chargement après connexion : on affiche immédiatement le
+       squelette de la page courante pendant que les lectures partent en
+       parallèle. Le routeur ne remplace pas ce squelette avant la fin. */
+    if (!_bootLoaded) {
+      _bootLoading = true;
+      const r = currentRoute();
+      if (r !== "board" && r !== "play") showRouteSkeleton(r);
+    }
+    try {
+      await Promise.allSettled([refreshUser(), refreshTournaments(), refreshLeaderboard(), refreshSkins(), refreshGames(), refreshContacts(), refreshFriends(), refreshNotifications(), refreshMyTournaments()]);
+      applySkins();
+      applyPionStyles();
+    } finally {
+      _bootLoading = false;
+      _bootLoaded = true;
+    }
     if (currentRoute() !== "board") route();
   }
 
@@ -11620,6 +12435,7 @@ const App = (() => {
   }
 
   function renderHome() {
+    skBusy("home-root", false);
     /* Trois tuiles pour trois valeurs : les anciennes cartes redondantes
        (« 0 VICTOIRES » et « 0% VICTOIRES ») sont retirées ; le taux de victoire
        vit dans l'écran Profil, où il est détaillé. La carte de tournoi de la
@@ -12570,6 +13386,7 @@ const App = (() => {
   const mtEsc = escHtml;
 
   function renderMatch() {
+    skBusy("match-root", false);
     syncMatchTabs();
     const root = document.getElementById("match-root");
     if (!root) return;
@@ -12736,18 +13553,20 @@ const App = (() => {
       : `<button class="mt-more" type="button" data-lscope="contacts">Revenir à vos contacts</button>`;
     return `
       <div class="mt-split">
-        <div class="panel pad-lg">
+        <div class="panel pad-lg sk-match-live-panel">
           <div class="panel-title">Parties en cours <span class="mt-sub">${liveScope === "contacts" ? "vos contacts" : "toute la communauté"}</span></div>
-          <div id="live-games-root" class="mt-live" aria-live="polite">
-            <p class="muted small">Recherche des parties en cours…</p>
+          <div id="live-games-root" class="mt-live" aria-live="polite" aria-busy="true">
+            ${Skeleton.status("Recherche des parties en cours…")}
+            ${Skeleton.liveRows(2)}
           </div>
           ${portee}
           <p class="mt-note">Lecture seule : vous regardez, vous ne jouez pas.</p>
         </div>
-        <div class="panel pad-lg">
-          <div class="panel-title">Vos contacts <span class="mt-sub" id="mt-contacts-n">chargement…</span></div>
-          <div id="mt-contacts-root" aria-live="polite">
-            <p class="muted small">Lecture des disponibilités…</p>
+        <div class="panel pad-lg sk-match-contacts-panel">
+          <div class="panel-title">Vos contacts <span class="mt-sub" id="mt-contacts-n"><span class="sr-only">chargement…</span></span></div>
+          <div id="mt-contacts-root" aria-live="polite" aria-busy="true">
+            ${Skeleton.status("Lecture des disponibilités…")}
+            ${Skeleton.contacts(4)}
           </div>
         </div>
       </div>`;
@@ -12816,6 +13635,7 @@ const App = (() => {
   function renderMatchContacts() {
     const root = document.getElementById("mt-contacts-root");
     if (!root) return;
+    root.setAttribute("aria-busy", "false");
     const list = mtContactList();
     const lab = document.getElementById("mt-contacts-n");
     /* Le compteur dit ce qui est AFFICHÉ quand la liste est tronquée : « 4 sur 5 »
@@ -12870,13 +13690,17 @@ const App = (() => {
           <div id="defi-recu-root" aria-live="polite"></div>
           <div class="panel pad-lg">
             <div class="panel-title">Défis envoyés <span class="mt-sub" id="defis-sent-n"></span></div>
-            <div id="defis-sent" aria-live="polite"><p class="muted small">Chargement de vos défis envoyés…</p></div>
+            <div id="defis-sent" aria-live="polite" aria-busy="true">
+              ${Skeleton.status("Chargement de vos défis envoyés…")}
+              ${Skeleton.defisSent(3)}
+            </div>
           </div>
         </div>
         <div class="panel pad-lg">
-          <div class="panel-title">Joueurs en ligne <span class="mt-sub" id="mt-online-n">chargement…</span></div>
-          <div id="mt-online-root" aria-live="polite">
-            <p class="muted small">Lecture des connexions…</p>
+          <div class="panel-title">Joueurs en ligne <span class="mt-sub" id="mt-online-n"><span class="sr-only">chargement…</span></span></div>
+          <div id="mt-online-root" aria-live="polite" aria-busy="true">
+            ${Skeleton.status("Lecture des connexions…")}
+            ${Skeleton.online(3)}
           </div>
         </div>
       </div>`;
@@ -12887,6 +13711,7 @@ const App = (() => {
   function renderOnlinePlayers() {
     const root = document.getElementById("mt-online-root");
     if (!root) return;
+    root.setAttribute("aria-busy", "false");
     const list = S.onlineUsers || [];
     const lab = document.getElementById("mt-online-n");
     if (lab) lab.textContent = list.length ? `${list.length} disponible(s)` : "personne";
@@ -12994,6 +13819,8 @@ const App = (() => {
   async function loadChallenges() {
     const root = document.getElementById("defis-sent");
     if (!root) return;
+    root.setAttribute("aria-busy", "true");
+    root.innerHTML = Skeleton.status("Chargement de vos défis envoyés…") + Skeleton.defisSent(3);
     try {
       const d = await API.request("/api/challenges");
       /* 1. Les défis REÇUS, version serveur : c'est elle qui porte les dates.
@@ -13019,6 +13846,7 @@ const App = (() => {
       const teinte = { pending: "amber", accepted: "green", rejected: "", expired: "", cancelled: "" };
       const lab = document.getElementById("defis-sent-n");
       if (lab) lab.textContent = sent.length ? `${sent.filter((c) => c.status === "pending").length} en attente · ${sent.length} au total` : "aucun";
+      root.setAttribute("aria-busy", "false");
       root.innerHTML = recents.length ? `<div class="defis-home">${recents.map((c) => `
           <div class="defi-row mt-sent">
             <span class="avatar ${avTint(c.toPseudo)}" style="width:32px;height:32px;font-size:var(--fs-2);cursor:default;">${avInitials(c.toPseudo)}</span>
@@ -13036,6 +13864,7 @@ const App = (() => {
     } catch (e) {
       /* Même gabarit que l'onglet En direct : un état d'erreur dit toujours quoi
          faire ensuite (ici, réessayer). */
+      root.setAttribute("aria-busy", "false");
       root.innerHTML = `
         <div class="mt-state err">
           ${MT_ICO.alert}
@@ -13235,7 +14064,10 @@ const App = (() => {
   async function loadLiveGames() {
     const req = ++_liveReq;            // une réponse tardive n'écrase pas un fil plus récent
     const root = document.getElementById("live-games-root");
-    if (root) root.innerHTML = '<p class="muted small">Recherche des parties en cours…</p>';
+    if (root) {
+      root.setAttribute("aria-busy", "true");
+      root.innerHTML = Skeleton.status("Recherche des parties en cours…") + Skeleton.liveRows(2);
+    }
     try {
       const d = await API.request("/api/games/live" + (liveScope === "all" ? "?scope=all" : ""));
       if (req !== _liveReq) return;
@@ -13248,6 +14080,7 @@ const App = (() => {
       syncMatchTabs();
       renderMatchContacts();
       if (!root) return;
+      root.setAttribute("aria-busy", "false");
       if (!live.length) {
         root.innerHTML = liveScope === "all"
           ? mtEmpty("eye", "Aucune partie en direct",
@@ -13264,6 +14097,7 @@ const App = (() => {
     } catch (e) {
       if (req !== _liveReq) return;
       if (!root) return;
+      root.setAttribute("aria-busy", "false");
       root.innerHTML = `
         <div class="mt-state err">
           ${MT_ICO.alert}
@@ -13548,7 +14382,22 @@ const App = (() => {
        ou mon propre Elo après une partie — restait invisible jusqu'au prochain
        rechargement. C'était la cause réelle du symptôme « le classement ne se met
        pas à jour avec les nouveaux joueurs ». */
+    const root = document.getElementById("ranks-root");
+    const seq = ++_ranksSeq;
+    /* Premier rendu : le classement n'a encore rien peint, on montre le
+       squelette complet (podium, liste, carte personnelle) pendant la lecture.
+       Les rendus suivants (filtre, recherche, retour sur l'onglet) gardent les
+       lignes en place pendant le rafraîchissement silencieux. */
+    if (!_ranksRendered) {
+      root.innerHTML = Skeleton.page("ranks");
+      skBusy(root, true);
+    } else {
+      skBusy(root, true);
+    }
     await refreshLeaderboard();
+    if (seq !== _ranksSeq || currentRoute() !== "ranks" || _bootLoading) return;
+    _ranksRendered = true;
+    skBusy(root, false);
     const meNational = S.leaderboard.find((p) => p.me);
     const meRank = meNational?.rank || "—";
     const badgeChip = (b) => b
@@ -13806,6 +14655,7 @@ const App = (() => {
      solde et les frais lisent l'état S ; l'historique est rechargé du serveur
      (wlLoad) — aucune liste fabriquée localement. */
   function renderWallet() {
+    skBusy("wallet-root", false);
     /* Le panneau calendrier vit hors du panneau historique : il se referme si
        la barre est reconstruite (Réinitialiser, autre écran, retour wallet). */
     wlCalFermer();
@@ -13927,6 +14777,7 @@ const App = (() => {
           </div>
           <div class="wl-tablewrap">
             <table class="wl-table" aria-label="Historique des transactions">
+              <colgroup><col style="width:32%"><col style="width:16%"><col style="width:18%"><col style="width:9%"><col style="width:12%"><col style="width:13%"></colgroup>
               <thead>
                 <tr>
                   <th scope="col">Opération</th>
@@ -14670,7 +15521,22 @@ const App = (() => {
     }
   }
 
+  /* Entrée « Mon profil » : le squelette couvre uniquement les lectures
+     réseau (utilisateur + tournois), puis `renderProfile()` peint la page. */
+  async function renderMyProfile() {
+    const root = document.getElementById("profile-root");
+    if (!_bootLoading) {
+      skBusy(root, true);
+      root.innerHTML = Skeleton.page("profile", { public: false });
+    }
+    await refreshUser();
+    await refreshMyTournaments();
+    if (currentRoute() !== "profile" || _bootLoading) return;
+    renderProfile();
+  }
+
   function renderProfile() {
+    skBusy("profile-root", false);
     const me = S.leaderboard.find((p) => p.me);
     const myBadge = me?.badge;
     document.getElementById("profile-root").innerHTML = `
@@ -15266,9 +16132,24 @@ const App = (() => {
      pions clairs, 8 sombres pour ceux de l'adversaire) : un skin clair ne peut donc
      pas être choisi pour des pions sombres, ni l'inverse — et le serveur applique
      exactement la même règle (refus 400). */
+  /* Entrée « Boutique de skins » : squelette de la scène + panneaux le temps
+     de relire le catalogue et les apparences du joueur. */
+  async function renderSkinsRoute() {
+    const root = document.getElementById("skins-root");
+    if (!_bootLoading) {
+      skBusy(root, true);
+      root.innerHTML = Skeleton.page("skins");
+    }
+    await refreshSkins();
+    applyPionStyles();
+    if (currentRoute() !== "skins" || _bootLoading) return;
+    renderSkins();
+  }
+
   function renderSkins() {
     const root = document.getElementById("skins-root");
     if (!root) return;
+    skBusy(root, false);
     pionHover = null;   /* changer de camp efface l'essai en cours */
     const camp = pionCamp, k = pionCampOf(camp), d = pionDraft[camp];
     const col = pionColorOf(camp, d.color), pat = pionPattern(d.pattern), frm = pionShape(d.shape);
@@ -15491,6 +16372,7 @@ const App = (() => {
 
   /* ------------------ CHAT ------------------ */
   function renderChat() {
+    skBusy("chat-root", false);
     const list = S.contacts.length ? S.contacts.map((c) => c.pseudo) : [];
     if (!chatWith && list.length) chatWith = list[0];
     if (!chatWith) {
@@ -15946,6 +16828,7 @@ const App = (() => {
   /* ------------------ AMIS ------------------ */
   function renderFriends() {
     const root = document.getElementById("friends-root");
+    if (root) root.setAttribute("aria-busy", "false");
     const friends = S.friends || [];
     /* Ouvrir cet écran VAUT consultation (choix produit) : on le dit au SERVEUR,
        qui avance son filigrane — c'est la seule façon pour que le badge reste
@@ -16677,14 +17560,19 @@ const App = (() => {
 
   async function renderPublicProfile(id) {
     const root = document.getElementById("profile-root");
-    root.innerHTML = `<div class="panel pad-lg" style="text-align:center;"><p class="muted">Chargement du profil…</p></div>`;
+    skBusy(root, true);
+    root.innerHTML = Skeleton.page("profile", { public: true });
     let d;
     try {
       d = await API.request("/api/users/" + id);
     } catch (e) {
+      if (currentRoute() !== "profile") return;
+      skBusy(root, false);
       root.innerHTML = `<div class="panel pad-lg" style="text-align:center;"><b style="color:var(--text-strong);">Joueur introuvable</b><p class="small muted" style="margin-top:6px;">Ce profil n'existe pas.</p><button class="btn" style="margin-top:12px;" onclick="App.go('home')">Retour à l'accueil</button></div>`;
       return;
     }
+    if (currentRoute() !== "profile" || !location.hash.includes("id=" + id)) return;
+    skBusy(root, false);
     const u = d.user;
     /* Même lecture que l'accueil (mapGameRows), mais du point de vue du joueur
        CONSULTÉ : c'est ce qui manquait — les lignes brutes étaient rendues telles
@@ -17165,6 +18053,7 @@ const App = (() => {
   }
   const NOTIF_ICONS = { inscription: "✅", tournoi_debut: "🏆", confirmation_requise: "⏰", confirmation: "✅", prochain_match: "⚔️", match_lance: "🎮", victoire: "🏆", defaite: "💥", forfait: "❌", forfait_adverse: "✅", tournoi_gagne: "👑", defi: "⚔️" };
   function renderNotifications() {
+    skBusy("notifications-root", false);
     const list = S.notifications || [];
     document.getElementById("notifications-root").innerHTML = `
       <div class="panel" style="border-left:3px solid var(--brand); display:flex; align-items:center; justify-content:space-between; gap:10px;">
@@ -17282,11 +18171,15 @@ const App = (() => {
       root.innerHTML = `<div class="panel pad-lg">${mtEmpty("alert", "Tournoi introuvable",
         "Ce tournoi n'existe plus, ou le lien est incomplet. Les tournois ouverts sont dans l'onglet Tournois.",
         `<button class="btn primary" type="button" onclick="App.backToTournaments()">Revenir aux tournois</button>`)}</div>`;
+      skBusy(root, false);
       return;
     }
-    root.innerHTML = '<div class="panel pad-lg"><p class="muted">Chargement du tournoi…</p></div>';
+    skBusy(root, true);
+    root.innerHTML = Skeleton.page("tournament");
     try {
       const d = await API.request("/api/tournaments/" + id);
+      if (currentRoute() !== "tournament" || currentTournamentId !== id) return;
+      skBusy(root, false);
       const t = d.tournament;
       const rounds = {};
       for (const m of d.matches) (rounds[m.round] = rounds[m.round] || []).push(m);
@@ -17367,7 +18260,11 @@ const App = (() => {
         </div>`;
         })()}
         `;
-    } catch (e) { root.innerHTML = `<div class="panel pad-lg"><p class="muted">${escHtml(e.message)}</p></div>`; }
+    } catch (e) {
+      if (currentRoute() !== "tournament") return;
+      skBusy(root, false);
+      root.innerHTML = `<div class="panel pad-lg"><p class="muted">${escHtml(e.message)}</p></div>`;
+    }
   }
   async function matchDetail(matchId, tournamentId) {
     try {
@@ -17543,7 +18440,26 @@ const App = (() => {
     if (mainTab && ti >= 0) mainTab.select(ti, true);
     // Profil d'un autre joueur : #/profile?id=<ID joueur>
     const viewId = query ? parseInt(new URLSearchParams(query).get("id")) : null;
-    const renderers = { home: renderHome, play: renderPlay, match: renderMatch, ranks: renderRanks, wallet: renderWallet, profile: viewId && viewId !== S.id ? () => renderPublicProfile(viewId) : async () => { await refreshUser(); await refreshMyTournaments(); renderProfile(); }, skins: async () => { await refreshSkins(); applyPionStyles(); renderSkins(); }, chat: renderChat, friends: renderFriends, notifications: renderNotifications, tournament: () => renderTournamentScreen(viewId), board: renderBoard, admin: () => adminShow() };
+    /* Un lien profond `#/tournament?id=…` doit aussi renseigner l'identifiant
+       courant : sinon le garde-fou anti-réponse-tardive de l'écran tournoi
+       comparait à `null` et laissait le squelette sans jamais peindre le détail. */
+    if (r === "tournament" && viewId) currentTournamentId = viewId;
+    /* Tant que `loadAll()` lit les données de session, on ne peint pas l'état
+       vide par défaut : on garde le squelette de la page demandée. Les écrans
+       qui portent leur propre squelette (Match, Jeux, plateau) sont exclus. */
+    if (_bootLoading && r !== "board" && r !== "play" && showRouteSkeleton(r)) {
+      updateResumeBanner();
+      window.scrollTo({ top: 0 });
+      return;
+    }
+    const renderers = {
+      home: renderHome, play: renderPlay, match: renderMatch, ranks: renderRanks,
+      wallet: renderWallet,
+      profile: viewId && viewId !== S.id ? () => renderPublicProfile(viewId) : renderMyProfile,
+      skins: renderSkinsRoute,
+      chat: renderChat, friends: renderFriends, notifications: renderNotifications,
+      tournament: () => renderTournamentScreen(viewId), board: renderBoard, admin: () => adminShow(),
+    };
     renderers[r] && renderers[r]();
     /* Le VISIONNAGE SURVIT au changement d'onglet : c'est exactement ce qui rend
        le retour possible via le bouton « Reprendre ». Il se termine de deux
@@ -17711,7 +18627,11 @@ const App = (() => {
     /* Carrousel publicitaire (n° 4) : la configuration est lue UNE fois, puis
        l'accueil se redessine pour l'afficher. Sans configuration (ou sans bannière
        active), le bloc n'existe simplement pas. */
-    chargerPublis().then(() => { if (currentRoute() === "home") renderHome(); });
+    chargerPublis().then(() => {
+      if (currentRoute() !== "home") return;
+      if (_bootLoading) showRouteSkeleton("home");   // garde le squelette, avec la bannière
+      else renderHome();
+    });
     /* Écran Match : onglets et actions principales (une seule fois, le contenu des
        onglets est reconstruit à chaque rendu). */
     document.querySelectorAll("#mt-tiles .mt-tile").forEach((b) => b.onclick = () => setMatchTab(b.dataset.mtab));
@@ -17998,6 +18918,7 @@ const App = (() => {
 
   /* API publique */
   return {
+    Skeleton,
     go, toast, miniToast, depositFlow, withdrawFlow, kycRequired,
     joinTournament, tournamentDetail,
     buySkin, equipSkin, applyPionStyle, rulesModal, tossModal, openChooseSide, pickSide, supportModal,
